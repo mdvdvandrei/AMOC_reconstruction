@@ -111,6 +111,11 @@ mpl.rcParams.update({
     "legend.frameon": False,
 })
 
+# The training target is the overturning in kg/s divided by 1161159294
+# (see amoc/datasets_cmip_zarr.py). Multiplying the model output by
+# 1161159294 / 1e9 (about 1.16) converts it back to Sv.
+TARGET_SCALE_SV = 1.16
+
 def nature_axes(ax):
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -523,8 +528,8 @@ def get_bnn_predictions(dataset, weight_pattern, in_ch, out_dim,
                 x = x.to(device=device, dtype=torch.float32)
                 mu, logvar = model(x)
                 logvar = 8.0 * torch.tanh(logvar / 8.0)  # clamp
-                mu_np  = mu.squeeze(-1).detach().cpu().numpy() * 1.16
-                sig_np = np.exp(0.5 * logvar.squeeze(-1).detach().cpu().numpy()) * 1.16
+                mu_np  = mu.squeeze(-1).detach().cpu().numpy() * TARGET_SCALE_SV
+                sig_np = np.exp(0.5 * logvar.squeeze(-1).detach().cpu().numpy()) * TARGET_SCALE_SV
                 mus.append(mu_np); sigs.append(sig_np)
         all_mus.append(np.concatenate(mus, axis=0))
         all_sigs.append(np.concatenate(sigs, axis=0))
