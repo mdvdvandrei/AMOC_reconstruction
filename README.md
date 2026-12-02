@@ -98,6 +98,7 @@ Checkpoints are written under **`weights/<save_name>/`** by default (`weights_ro
 | Script | Role |
 |--------|------|
 | **`figures/trend_tables.py`** | Observational trend tables. The trends and uncertainties reported in the paper are computed here (generalised least squares with AR(1) errors). |
+| **`figures/gls_ar1.py`** | GLS trend fit with AR(1) errors and heteroscedastic uncertainty, and the autocorrelation estimators it uses. |
 | **`figures/plot_trend_violins.py`** | Trend-error violins; **`plot_per_model_reconstructions(..., tag="LPF120")`** writes **`per_model_reconstructions_LPF120.png`** from `series.parquet` / `metrics.parquet` under an artifact run directory. |
 | **`figures/plot_ssh_rapid_ecco.py`** | SSH / RAPID / ECCO comparison panels. |
 | **`figures/scatter_figure.py`** | MSE vs number of training models. |

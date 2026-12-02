@@ -50,8 +50,9 @@ from matplotlib.transforms import blended_transform_factory  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "figures"))
 import ssh_trend_honesty as S  # noqa: E402
-from gls_blocks_calibration import gls_ar1_wald  # noqa: E402
+from gls_ar1 import gls_ar1_wald  # noqa: E402
 import tables_unified as U  # noqa: E402
 import plot_fig4b_noekman_and_pdf as P  # noqa: E402
 from plot_fig4b_noekman_and_pdf import (  # noqa: E402

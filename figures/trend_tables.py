@@ -22,8 +22,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, REPO)
 
 import ssh_trend_honesty as S  # noqa: E402
-from andrews_median_unbiased import rho_hat  # noqa: E402
-from gls_blocks_calibration import block_mean, gls_ar1_wald  # noqa: E402
+from gls_ar1 import block_mean, gls_ar1_wald, rho_hat  # noqa: E402
 from amoc.obs_datasets import lowpass_filter  # noqa: E402
 
 SLOPE = "GLS"  # "GLS" for the generalised slope, "OLS" for the ordinary one
