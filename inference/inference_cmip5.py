@@ -26,6 +26,8 @@ Outputs:
           trends_full_ALL_MODELS_<save_name>_<scenario>.csv (grand table)
 """
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -51,7 +53,7 @@ try:
 except Exception:
     _HAVE_SNS = False
 
-# ---------------- external (your) modules ----------------
+# ---------------- project modules ----------------
 from amoc.dataset_for_cesm2_LE import PreprocessedCMIP6Dataset_LE
 from amoc.datasets_cmip_zarr import PreprocessedCMIP6Dataset
 from omegaconf import OmegaConf
@@ -64,9 +66,9 @@ torch.set_num_interop_threads(8)
 
 START_YEAR = 1855
 
-# === SST index → AMOC reconstruction params (your numbers) ===
+# === SST index -> AMOC reconstruction parameters ===
 USE_SST_INDEX = True
-SST_CSV = "/home/am334/link_am334/data/sst_amoc_fingerprint_spg_minus_global_DJFMAM.csv"
+SST_CSV = f"{_DATA_ROOT}/data/sst_amoc_fingerprint_spg_minus_global_DJFMAM.csv"
 RECON_A_SV = 0.2648
 RECON_B_SV_PER_C = 1.6057
 SST_BASELINE_YEARS = 100
@@ -466,7 +468,7 @@ def save_members_combined_plots_from_arrays(
         if idx.size == 0:
             continue
 
-        # ✅ correct indexing (not [:idx.size])
+        # index with idx directly, not [:idx.size]
         years_m = years_full[idx]
         truth_m = tgt_ref[idx]
 
@@ -898,7 +900,7 @@ def main():
     cfg = OmegaConf.load("conf/config_bnn.yaml")
 
     # Paths & core config
-    base_dir = Path("/home/am334/link_am334/moc_mmodel/monthly_stream_zarr_cmip5")
+    base_dir = Path(f"{_DATA_ROOT}/moc_mmodel/monthly_stream_zarr_cmip5")
     save_name   = cfg.save_name
     val_models  = _as_list(getattr(cfg, "val_model", None)) or _as_list(getattr(cfg, "val_models", None))
     x_vars      = _as_list(cfg.x_vars)

@@ -6,6 +6,8 @@ Stream-oriented CMIP5 pre-processor with a synthetic scenario:
   • Processes one member at a time → O(<1 GB) RAM.
   • Saves under <model>.zarr/<scenario>/<member>/… (scenario includes synthetic one).
 """
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 import os, warnings, traceback, logging, itertools
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -24,7 +26,7 @@ logging.basicConfig(
 )
 warnings.filterwarnings("ignore")
 
-# ───────────────────────── CONSTANTS ─────────────────────────
+# ------------------------- CONSTANTS -------------------------
 R_EARTH   = 6_371_000.0
 RHO       = 1_025.0
 OMEGA     = 7.2921e-5
@@ -33,7 +35,7 @@ CHUNKS    = {"time": 240}  # applied per-variable
 SYN_SCEN_NAME = "historical+rcp85_to2015"
 SYN_CUT_YEAR  = 2015  # inclusive
 
-# ──────────────────── MODEL↔YVAR/ BASIN ─────────────────────
+# -------------------- MODEL↔YVAR/ BASIN ---------------------
 MODEL_YVAR = {
     "ACCESS1-0":   ("msftyyz", 0),  # Atlantic = 0
     "ACCESS1-3":   ("msftyyz", 0),
@@ -48,7 +50,7 @@ MODEL_YVAR = {
 }
 DEFAULT_YVAR = ("msftmyz", 0)
 
-# ──────────────────── GENERIC HELPERS ───────────────────────
+# -------------------- GENERIC HELPERS -----------------------
 def member_from_path(p: str) -> str:
     for t in Path(p).parts:
         if t.startswith("r") and "i" in t and "p" in t:
@@ -153,7 +155,7 @@ def save_da(root: zarr.hierarchy.Group, path: str, da: xr.DataArray):
     z[:] = data
     z.attrs.update(da.attrs)
 
-# ─────────────── FILE COLLECTION (SCENARIOS & SYNTHETIC) ───────────────
+# --------------- FILE COLLECTION (SCENARIOS & SYNTHETIC) ---------------
 def _collect_var_files(mem_root: Path, var: str) -> List[Path]:
     d = mem_root / var
     return sorted(d.glob("*.nc")) if d.is_dir() else []
@@ -216,7 +218,7 @@ def _pair_members(hist_model_dir: Path, rcp_model_dir: Path) -> List[str]:
         return out
     return sorted(members_at(hist_model_dir) & members_at(rcp_model_dir))
 
-# ─────────────── PER-MEMBER PROCESSORS ────────────────
+# --------------- PER-MEMBER PROCESSORS ----------------
 def process_x_member(var: str, nc_files: List[str], tgt_grid, monthly: bool,
                      lpf: Dict[str,float]) -> Dict[str,xr.DataArray]:
     das=[]
@@ -305,7 +307,7 @@ def process_y_member(model: str, files: List[str], monthly: bool,
         ).rename(tag)
     return out
 
-# ───────────────────── STREAM PRE-PROCESS ──────────────────────
+# --------------------- STREAM PRE-PROCESS ----------------------
 def stream_preprocess(
     base_dir: str,
     models: list[str],
@@ -372,7 +374,7 @@ def stream_preprocess(
                         continue
 
         zarr.consolidate_metadata(root.store)
-        print("✓ done", root.store.path)
+        print("done", root.store.path)
 
 def _concat_hist_rcp_files(hist_files: List[Path], rcp_files: List[Path], cut_year: int) -> List[Path]:
     """Just returns both lists; slicing by time happens after opening."""
@@ -662,10 +664,10 @@ def process_one_member_synthetic_hist_rcp85(
         logging.warning(f"[SKIP-EKMAN] {model}/{scen}/{mem_id}: {e}")
         traceback.print_exc()
 
-# ───────────────────────── ENTRYPOINT ────────────────────────
+# ------------------------- ENTRYPOINT ------------------------
 if __name__ == "__main__":
     # Adjust base to your CMIP5 layout: <base>/<model>/<scenario>/<member>/<variable>/*.nc
-    base = "/home/am334/link_am334/praki/cmip5_data"
+    base = f"{_DATA_ROOT}/praki/cmip5_data"
 
     # CMIP5 models
     models = ["ACCESS1-0", "CanESM2", "MPI-ESM-LR", "MRI-CGCM3"]

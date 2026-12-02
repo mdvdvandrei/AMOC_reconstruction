@@ -6,6 +6,9 @@ Compares BNN reconstruction (with low-pass filtering), RAPID array observations,
 and ECCO reanalysis on a common time axis.
 """
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
+_DATA_ROOT_DAT1 = _os.environ.get("AMOC_DATA_ROOT", "/dat1/am334")
 import os
 import sys
 import glob
@@ -30,9 +33,9 @@ try:
 except Exception:
     WEIGHTS_ROOT_DIR = "weights"
 
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
 #  CONFIGURATION
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
 
 # Time window for the figure (satellite era)
 TIME_WINDOW = (np.datetime64('1992-01-01'), np.datetime64('2024-12-31'))
@@ -51,11 +54,11 @@ USE_TOTAL_SIGMA = False
 # Device for BNN inference
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-# ─────────────────────────────────────────────────────────────────────────────
-#  COLOR PALETTE (Nature-quality, colorblind-friendly)
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
+#  COLOR PALETTE (colorblind-friendly)
+# -----------------------------------------------------------------------------
 
-# Elegant, high-contrast colors
+# High-contrast colors
 COLORS = {
     "ssh":   "#D55E00",   # Orange - SSH reconstruction (contrasts with blue SST)
     "sst":   "#2166AC",   # Deep blue - SST reconstruction
@@ -64,9 +67,9 @@ COLORS = {
     "grey":  "#636363",   # Reference lines
 }
 
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
 #  UTILITY FUNCTIONS
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
 
 def get_bnn_predictions(dataset, weight_pattern, in_ch, out_dim,
                         device=None, batch_size=8, exclude_models=None):
@@ -117,9 +120,9 @@ def get_bnn_predictions(dataset, weight_pattern, in_ch, out_dim,
     return all_mus, all_sigs, mu_mean, alea_sigma, epi_sigma, total_sigma
 
 
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
 #  BNN MODEL & DATASET (copied from obs_datasets.py and inference logic)
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
 
 from amoc.models import ResidualCNNHet
 from amoc.obs_datasets import (
@@ -141,18 +144,18 @@ scale_vals = inference_module.scale_vals
 BOOT_B = inference_module.BOOT_B
 
 
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
 #  MAIN SCRIPT
-# ─────────────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------------
 
 def main():
     print("="*70)
     print("  NATURE-QUALITY FIGURE: SSH vs RAPID vs ECCO (2-year LP)")
     print("="*70 + "\n")
     
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     #  1. LOAD SSH DATA AND RUN BNN INFERENCE
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     print("[1/4] Loading SSH data and running BNN inference...")
     
     ssh_zarr_path = "duacs_data_6_may.zarr"
@@ -177,17 +180,17 @@ def main():
         ssh_ds, ssh_pattern, in_ch_ssh, 1, device=DEVICE, batch_size=16,
         exclude_models=["fgoals"]
     )
-    print(f"    ✓ SSH BNN inference complete")
+    print(f"    SSH BNN inference complete")
     
     # Get times from the SSH zarr file
     times_ssh = xr.open_zarr(ssh_zarr_path).coords["time"].values
     
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     #  2. LOAD EKMAN AND ADD TO SSH
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     print("[2/4] Loading Ekman transport and adding to SSH...")
     
-    ek_fn = "/home/am334/link_am334/ECCO_data/ekman_transport_26p5N_monthly_Sv.nc"
+    ek_fn = f"{_DATA_ROOT}/ECCO_data/ekman_transport_26p5N_monthly_Sv.nc"
     ek_ds = xr.open_dataset(ek_fn)
     ek_raw = ek_ds["ekman_transport"].sortby("time")
     
@@ -204,11 +207,11 @@ def main():
     ssh_with_ek = mu_ssh + ek_on_ssh_lp - ek_center
     ssh_sigma = tot_ssh if USE_TOTAL_SIGMA else alea_ssh
     
-    print("    ✓ Ekman transport added to SSH")
+    print("    Ekman transport added to SSH")
     
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     #  3. LOAD RAPID
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     print("[3/4] Loading RAPID observations...")
     
     ds_moc = xr.open_dataset('moc_vertical.nc')
@@ -234,11 +237,11 @@ def main():
     rapid_offset = ssh_mean - rapid_mean
     
     ds_moc.close()
-    print("    ✓ RAPID loaded and filtered")
+    print("    RAPID loaded and filtered")
     
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     #  4. LOAD SST DATA AND RUN BNN INFERENCE
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     print("[4/5] Loading SST data and running BNN inference...")
     
     sst_file = "data/processed_HadISST_sst.nc"
@@ -262,7 +265,7 @@ def main():
         sst_ds, sst_pattern, in_ch_sst, 1, device=DEVICE, batch_size=16,
         exclude_models=["fgoals"]
     )
-    print("    ✓ SST BNN inference complete")
+    print("    SST BNN inference complete")
     
     # Get times from SST dataset
     times_sst = xr.open_dataset(sst_file).coords["time"].values
@@ -285,11 +288,11 @@ def main():
     sst_offset = ssh_mean - sst_mean
     sst_with_ek = sst_with_ek + sst_offset
     
-    print("    ✓ SST with Ekman added and aligned")
+    print("    SST with Ekman added and aligned")
     
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     #  5. LOAD ECCO
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     print("[5/5] Loading ECCOv4r4...")
     
     ecco_times = None
@@ -297,7 +300,7 @@ def main():
     ecco_offset = 0
     
     try:
-        ds_ecco = xr.open_dataset("/dat1/am334/ECCO_data/amoc_residual_26N5_Sv_monthly.nc")
+        ds_ecco = xr.open_dataset(f"{_DATA_ROOT_DAT1}/ECCO_data/amoc_residual_26N5_Sv_monthly.nc")
         ecco = ds_ecco["amoc_residual"][24:].copy()  # skip 2 years for filter spin-up
         ecco_vals = np.asarray(ecco.values).astype(np.float64).flatten()
         ecco_times = ecco.time.values
@@ -310,15 +313,15 @@ def main():
         ecco_lp = ecco_lp + ecco_offset
         
         ds_ecco.close()
-        print("    ✓ ECCO loaded and aligned")
+        print("    ECCO loaded and aligned")
     except Exception as e:
-        print(f"    ⚠ ECCO not available: {e}")
+        print(f"    [WARN] ECCO not available: {e}")
     
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     #  6. R² (NN SSH vs RAPID) and TRENDS — trimmed for LPF edge effects
     #  All series use LPF24 (cutoff=1/24, order=5, fs=1, pad=48). We trim
     #  LPF_TRIM_MONTHS at each end of the overlap to avoid filter edge effects.
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     print("\n[6/6] R² (NN SSH vs RAPID) and trends (trimmed for LPF)...")
     # SSH no Ekman = raw BNN output (BNN was trained on LPF24 SSH input; output is not re-filtered to avoid extra phase lag).
     ssh_no_ek = np.asarray(mu_ssh, dtype=np.float64)
@@ -360,6 +363,8 @@ def main():
         ek_full = ek_common[valid]
         valid_full = np.isfinite(ssh_no_full) & np.isfinite(ssh_with_full) & np.isfinite(rapid_full) & np.isfinite(ek_full)
         n_full = int(valid_full.sum())
+        # Moving-block bootstrap trends are a quick diagnostic for this figure only.
+        # The trends reported in the paper come from figures/trend_tables.py (GLS, AR(1)).
         factor_century = 12.0 * 100.0  # slope per month -> Sv/century
         trend_results_full = []
         t_idx_tr = np.arange(n_full, dtype=float)
@@ -389,7 +394,7 @@ def main():
             f.write("series\tslope_Sv_per_century\ttwo_sigma_Sv_per_century\n")
             for name, s_c, s_2s in trend_results_full:
                 f.write(f"{name}\t{s_c:.6f}\t{s_2s:.6f}\n")
-        print(f"    ✓ R² and trends (MBB ± 2σ) saved to {r2_path}")
+        print(f"    R² and trends (MBB ± 2σ) saved to {r2_path}")
         # Export time series (trimmed) to CSV
         csv_path = os.path.join(OUT_DIR, "amoc_ssh_rapid_ekman_timeseries.csv")
         times_trimmed = rapid_times[common_ok]
@@ -399,8 +404,8 @@ def main():
                 if valid[i]:
                     tstr = np.datetime_as_string(times_trimmed[i], unit="D")
                     f.write(f"{tstr},{ssh_no_ek_common[i]:.6f},{ek_common[i]:.6f},{rapid_with_ek_common[i]:.6f},{ssh_with_ek_common[i]:.6f}\n")
-        print(f"    ✓ Time series (trimmed) saved to {csv_path}")
-        # ─── TREND COMPARISON FIGURE: SSH trend ± 2σ vs RAPID trend ──────────
+        print(f"    Time series (trimmed) saved to {csv_path}")
+        # --- TREND COMPARISON FIGURE: SSH trend ± 2σ vs RAPID trend ----------
         print("\n    [TREND FIG] SSH trend ± 2σ (MBB) vs RAPID trend (trimmed overlap)...")
         t_idx_full = np.arange(n_full, dtype=float)
         sigma_ones_full = np.ones(n_full, dtype=np.float64)
@@ -456,8 +461,8 @@ def main():
         trend_fig_path = os.path.join(OUT_DIR, "trend_ssh_vs_rapid_overlap.png")
         fig_tr.savefig(trend_fig_path, dpi=300, bbox_inches="tight")
         plt.close(fig_tr)
-        print(f"    ✓ Trend comparison figure saved to {trend_fig_path}")
-        # ─── SSH vs RAPID: with Ekman and without Ekman + R² ─────────────────
+        print(f"    Trend comparison figure saved to {trend_fig_path}")
+        # --- SSH vs RAPID: with Ekman and without Ekman + R² -----------------
         # Plot both series on COMMON time grid (RAPID times) to avoid phase shift from different
         # time conventions (e.g. RAPID resample '1M' = month-end vs SSH possibly month-start).
         print("\n    [SSH vs RAPID FIG] With Ekman and without Ekman, R² annotated (common time grid)...")
@@ -501,9 +506,9 @@ def main():
         comp_fig_path = os.path.join(OUT_DIR, "ssh_vs_rapid_with_and_without_ekman.png")
         fig_comp.savefig(comp_fig_path, dpi=300, bbox_inches="tight")
         plt.close(fig_comp)
-        print(f"    ✓ SSH vs RAPID (with/without Ekman, R²) saved to {comp_fig_path}")
+        print(f"    SSH vs RAPID (with/without Ekman, R²) saved to {comp_fig_path}")
     else:
-        print("    ⚠ Not enough valid overlap for R² (after LPF trim)")
+        print("    [WARN] Not enough valid overlap for R² (after LPF trim)")
     
     # DL SSH and DL SST: full available length; RAPID/ECCO: trimmed window
     PLOT_WINDOW = (trimmed_start, trimmed_end)
@@ -511,10 +516,10 @@ def main():
     m_sst_plot = (times_sst >= times_ssh[0]) & (times_sst <= times_ssh[-1])  # clipped to SSH range
     m_rapid_plot = (rapid_times >= PLOT_WINDOW[0]) & (rapid_times <= PLOT_WINDOW[1])
     
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     #  CREATE THE FIGURE (DL full length, RAPID/ECCO trimmed)
-    # ═══════════════════════════════════════════════════════════════════════
-    print("\n[PLOTTING] Creating Nature-quality figure (DL full length, RAPID/ECCO trimmed)...")
+    # =======================================================================
+    print("\n[PLOTTING] Creating figure (DL full length, RAPID/ECCO trimmed)...")
     
     # Set up matplotlib for publication quality
     plt.rcParams.update({
@@ -529,10 +534,10 @@ def main():
         'ytick.major.size': 4,
     })
     
-    # Nature double-column width: ~183mm ≈ 7.2 inches
+    # Double-column width: 183 mm (about 7.2 in)
     fig, ax = plt.subplots(figsize=(10.5, 4.6), dpi=300)
     
-    # ── SSH reconstruction with uncertainty band ────────────────────────────
+    # -- SSH reconstruction with uncertainty band ----------------------------
     ax.fill_between(
         times_ssh[m_ssh_plot],
         (ssh_with_ek - 2*ssh_sigma)[m_ssh_plot],
@@ -543,22 +548,22 @@ def main():
     ax.plot(times_ssh[m_ssh_plot], ssh_with_ek[m_ssh_plot],
             lw=1.6, color=COLORS["ssh"], label="DL SSH ± 2σ", zorder=5)
     
-    # ── SST reconstruction ───────────────────────────────────────────────────
+    # -- SST reconstruction ---------------------------------------------------
     ax.plot(times_sst[m_sst_plot], sst_with_ek[m_sst_plot],
             lw=1.6, color=COLORS["sst"], label="DL SST", zorder=4.5)
     
-    # ── RAPID ───────────────────────────────────────────────────────────────
+    # -- RAPID ---------------------------------------------------------------
     ax.plot(rapid_times[m_rapid_plot], (rapid_lp + rapid_offset)[m_rapid_plot],
             lw=1.6, color=COLORS["rapid"], label="RAPID", zorder=4)
     
-    # ── ECCO ────────────────────────────────────────────────────────────────
+    # -- ECCO ----------------------------------------------------------------
     m_ecco_plot = None
     if ecco_lp is not None and ecco_times is not None:
         m_ecco_plot = (ecco_times >= PLOT_WINDOW[0]) & (ecco_times <= PLOT_WINDOW[1])
         ax.plot(ecco_times[m_ecco_plot], ecco_lp[m_ecco_plot],
                 lw=1.6, color=COLORS["ecco"], label="ECCOv4r4", zorder=3)
     
-    # ── Axis limits: span SSH reconstruction range ──────────────────────────
+    # -- Axis limits: span SSH reconstruction range --------------------------
     ax.set_xlim(times_ssh[0], times_ssh[-1])
     
     # Dynamic y-limits (from data in plot window only)
@@ -573,21 +578,21 @@ def main():
     y_pad = (y_max - y_min) * 0.12
     ax.set_ylim(y_min - y_pad, y_max + y_pad)
     
-    # ── Axis labels ─────────────────────────────────────────────────────────
+    # -- Axis labels ---------------------------------------------------------
     #ax.set_xlabel("Year", fontsize=10, fontweight='medium')
     ax.set_ylabel("AMOC 26.5°N anomaly, Sv", fontsize=16, fontweight='medium')
     
-    # ── Ticks ───────────────────────────────────────────────────────────────
+    # -- Ticks ---------------------------------------------------------------
     ax.tick_params(axis='both', which='major', labelsize=16)
     ax.xaxis.set_major_locator(YearLocator(5))
     ax.xaxis.set_major_formatter(DateFormatter('%Y'))
     
-    # ── Spines ──────────────────────────────────────────────────────────────
+    # -- Spines --------------------------------------------------------------
     for spine in ax.spines.values():
         spine.set_linewidth(0.8)
         spine.set_color('#333333')
     
-    # ── Legend ──────────────────────────────────────────────────────────────
+    # -- Legend --------------------------------------------------------------
     legend = ax.legend(
         loc='lower left',
         frameon=True,
@@ -600,10 +605,10 @@ def main():
     )
     legend.get_frame().set_facecolor('white')
     
-    # ── Tight layout ────────────────────────────────────────────────────────
+    # -- Tight layout --------------------------------------------------------
     fig.tight_layout()
     
-    # ── Save ────────────────────────────────────────────────────────────────
+    # -- Save ----------------------------------------------------------------
     out_png = os.path.join(OUT_DIR, "nature_ssh_rapid_ecco.png")
     out_pdf = os.path.join(OUT_DIR, "nature_ssh_rapid_ecco.pdf")
     
@@ -612,12 +617,12 @@ def main():
     
     plt.close(fig)
     
-    print(f"\n✓ Saved: {out_png}")
-    print(f"✓ Saved: {out_pdf}")
+    print(f"\nSaved: {out_png}")
+    print(f"Saved: {out_pdf}")
     
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     #  READ TRENDS FROM CSV FILE
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     print("\n" + "="*70)
     print("  READING TRENDS FROM CSV FILE")
     print("="*70 + "\n")
@@ -626,7 +631,7 @@ def main():
     
     csv_path = os.path.join(OUT_DIR, "trend_summary.csv")
     if not os.path.exists(csv_path):
-        print(f"  ✗ CSV file not found: {csv_path}")
+        print(f"  [ERROR] CSV file not found: {csv_path}")
         return
     
     # Read CSV file
@@ -665,7 +670,7 @@ def main():
                 "is_primary": (method == "MBB")
             })
     
-    print(f"  ✓ Loaded {len(results)} trend results from CSV")
+    print(f"  Loaded {len(results)} trend results from CSV")
     
     # Print summary
     for recon in ["SSH→AMOC", "SST→AMOC"]:
@@ -674,13 +679,13 @@ def main():
             if period_results:
                 print(f"\n[{recon}] {period}:")
                 for r in sorted(period_results, key=lambda x: {"WLS+HAC": 0, "MBB": 1, "GLS bootstrap": 2}.get(x["method"], 99)):
-                    marker = "★" if r["is_primary"] else " "
+                    marker = "*" if r["is_primary"] else " "
                     print(f"  {marker} {r['method']:20s}: {r['slope']:+.3f} ± {r['two_sigma']:.3f} Sv/century   "
                           f"| 95% CI [{r['lo']:+.3f}, {r['hi']:+.3f}]")
     
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     #  GENERATE LaTeX TABLE
-    # ═══════════════════════════════════════════════════════════════════════
+    # =======================================================================
     print("\n" + "="*70)
     print("  LaTeX TABLE")
     print("="*70 + "\n")
@@ -755,10 +760,10 @@ def main():
     with open(latex_file, "w") as f:
         f.write(latex_table)
     
-    print(f"\n✓ LaTeX table saved to: {latex_file}")
+    print(f"\nLaTeX table saved to: {latex_file}")
     
     print("\n" + "="*70)
-    print("  Done! Ready for Nature submission 🎉")
+    print("  Done.")
     print("="*70)
 
 

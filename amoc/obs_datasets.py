@@ -44,7 +44,7 @@ import matplotlib.pyplot as plt
 import warnings
 warnings.filterwarnings("ignore")
 
-# ─── Your model and dataset imports ─────────────────────────────────────────
+# --- Model and dataset imports --------------------------------------------
 from amoc.models import ResidualCNNHet
 
 

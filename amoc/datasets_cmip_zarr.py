@@ -1,6 +1,8 @@
 """PyTorch ``Dataset`` classes for CMIP6 Zarr stores (inputs, targets, sequence windows)."""
 from __future__ import annotations
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 import os
 import numpy as np
 import xarray as xr
@@ -41,7 +43,7 @@ class PreprocessedCMIP6Dataset(Dataset):
         self.stride = 6 if lpf in ("LPF120") else 12
 
         # ----------------------------------------------------------------
-        # global & per‑model norm‑stats  
+        # global & per-model norm-stats  
         # ----------------------------------------------------------------
         self.global_norm_stats = {"x": {}, "y": {}, "y_no_ekman": {}, "ekman": {}}
         self.norm_stats = {m: {"x": {}, "y": {}, "y_no_ekman": {}, "ekman": {}} for m in models}
@@ -155,7 +157,7 @@ class PreprocessedCMIP6Dataset(Dataset):
 
         x_data_concat = np.stack(x_data_list, axis=0)
 
-        # ------------- Y‑like target  -----------------------------------
+        # ------------- Y-like target  -----------------------------------
         y_arr_path = os.path.join(           # ← CHANGED: group name
             store_path, scenario, self.target_group, self.lpf
         )
@@ -284,7 +286,7 @@ class PreprocessedCMIP6DatasetInMem(Dataset):
 
 
     # ------------------------------------------------------------------ #
-    # 1️⃣  Stats loader – keep ONLY the mean like in your template
+    # Stats loader: keep only the mean
     # ------------------------------------------------------------------ #
     def _load_stats(self, models):
         """
@@ -315,7 +317,7 @@ class PreprocessedCMIP6DatasetInMem(Dataset):
                     mu_t, dtype=np.float32
                 )
     # ------------------------------------------------------------------ #
-    # 2️⃣  Heavy loader – μ is now an array, so the slice works
+    # Heavy loader: mu is an array, so the slice works
     # ------------------------------------------------------------------ #
     def _process_model(self, model: str, scenarios: List[str]):
         X_out, y_out = [], []
@@ -659,7 +661,7 @@ class PreprocessedCMIP6SeqDataset(Dataset):
                     )
 
     # --------------------------------------------------------------------
-    #                    ───  private helpers  ───
+    #                    ---  private helpers  ---
     # --------------------------------------------------------------------
     def _load_stats(self):
         def read_stats(model_name, target_dict):
@@ -685,7 +687,7 @@ class PreprocessedCMIP6SeqDataset(Dataset):
             read_stats(m, self.norm_stats[m])
 
     # --------------------------------------------------------------------
-    #                    ───  PyTorch Dataset API  ───
+    #                    ---  PyTorch Dataset API  ---
     # --------------------------------------------------------------------
     def __len__(self):
         return len(self.samples)
@@ -830,7 +832,7 @@ class PreprocessedCMIP6SeqDatasetInMem_past_future(Dataset):
         self.selected_lats, self.lpf = selected_lats, lpf
         self.x_vars, self.zarr_dir = x_vars, zarr_dir
 
-        # ------- π‑Control means -------------------------------------
+        # ------- π-Control means -------------------------------------
         self.norm_stats: Dict[str, Dict[str, np.ndarray]] = {m: {} for m in models}
         self._load_stats(models)
 
@@ -889,7 +891,7 @@ class PreprocessedCMIP6SeqDatasetInMem_past_future(Dataset):
             if "x" not in root[scn] or self.target_group not in root[scn]:
                 continue
 
-            # ---------- Y (entire time‑series) -----------------------
+            # ---------- Y (entire time-series) -----------------------
             y_arr = zarr.open_array(os.path.join(store, scn, self.target_group, self.lpf), mode="r")
             y_all = y_arr[:].astype(np.float32)
 
@@ -925,7 +927,7 @@ class PreprocessedCMIP6SeqDatasetInMem_past_future(Dataset):
                 # windows start at every time step from 0 … T - seq_len
                 starts = np.arange(win.shape[0])
 
-                # skip spin‑up period
+                # skip spin-up period
                 if self.num_skip:
                     win = win[self.num_skip:]
                     starts = starts[self.num_skip:]
@@ -972,7 +974,7 @@ class PreprocessedCMIP6SeqDatasetInMem_past_future(Dataset):
 if __name__ == "__main__":
 
     dataset = PreprocessedCMIP6DatasetInMem(
-        zarr_dir     = "/home/am334/link_am334/moc_mmodel/monthly_1deg_grid_with_coasts_EK_minus",
+        zarr_dir     = f"{_DATA_ROOT}/moc_mmodel/monthly_1deg_grid_with_coasts_EK_minus",
         models       = [ "ACCESS-ESM1-5"], #"ACCESS-CM2", "GFDL-ESM4", "GFDL-CM4", "MRI-ESM2-0", "FGOALS-g3", "MIROC6", "CanESM5", "GISS-E2-1-G", "NorESM2-LM", "NorESM2-MM", "HadGEM3-GC31-LL", "UKESM1-1-LL", "CMCC-ESM2", "HadGEM3-GC31-MM", "MPI-ESM1-2-HR" ],
         x_vars       = ["tos"],
         scenarios    = ["piControl", "historical"],
@@ -996,7 +998,7 @@ if __name__ == "__main__":
 
     '''
     dataset = PreprocessedCMIP6Dataset(
-        zarr_dir="/home/am334/link_am334/moc_mmodel/monthly_1deg_grid_with_coasts_EK_minus/",
+        zarr_dir=f"{_DATA_ROOT}/moc_mmodel/monthly_1deg_grid_with_coasts_EK_minus/",
         models=['ACCESS-ESM1-5'],  # other models can be included too
         x_vars=['tauu'],
         scenarios=["piControl"],
@@ -1241,7 +1243,7 @@ class PreprocessedCMIP6Dataset(Dataset):
 
 if __name__ == "__main__":
     dataset = PreprocessedCMIP6Dataset(
-        zarr_dir="/home/am334/link_am334/moc_mmodel",
+        zarr_dir=f"{_DATA_ROOT}/moc_mmodel",
         models=['ACCESS-ESM1-5'],
         x_vars=['zos', 'tos'],
         scenarios=["piControl"],

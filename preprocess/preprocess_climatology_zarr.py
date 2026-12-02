@@ -1,16 +1,18 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 #
-#  Pre‑process CMIP6 data:
+#  Pre-process CMIP6 data:
 #     • regrid + coastal mask
-#     • low‑pass filters
+#     • low-pass filters
 #     • Ekman (mass) transport  +  y_no_ekman
-#     • global‑mean‑removed zos / pbo / tos
+#     • global-mean-removed zos / pbo / tos
 #     • statistics for piControl
 #
 #  Andrey Medvedev · May 2025
 # ----------------------------------------------------------------------
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 import os, glob, warnings
 import numpy as np
 import xarray as xr
@@ -22,25 +24,25 @@ import zarr
 
 warnings.filterwarnings("ignore")
 
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 # Globals
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 R_earth = 6_371_000.0  # m
 WEIGHTS_PARENT_DIR = "regrid_weights"
 os.makedirs(WEIGHTS_PARENT_DIR, exist_ok=True)
 
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 # Helper functions
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 def zonal_width(lat, lon):
-    """Grid‑cell zonal width (m)."""
+    """Grid-cell zonal width (m)."""
     dlon = np.deg2rad(float(lon.diff("lon").mean()))
     return R_earth * np.cos(np.deg2rad(lat)) * dlon
 
 def lowpass_filter(data, cutoff, order=5, fs=1, pad=4):
-    """Butterworth low‑pass along axis 0 (time)."""
+    """Butterworth low-pass along axis 0 (time)."""
     sos = butter(order, cutoff, "low", output="sos", fs=fs)
-    # reflect‑pad so filter start/stop aren’t distorted
+    # reflect-pad so filter start/stop aren’t distorted
     if data.ndim == 1:
         arr = np.pad(data, (pad, pad), mode="reflect")
         out = sosfilt(sos, arr)[pad:-pad]
@@ -64,18 +66,18 @@ def regrid_da(da, target_grid, weights_dir):
         periodic=True,
         extrap_method="inverse_dist",
         extrap_num_src_pnts=8,
-        #filename=wts,  # <-- uncomment for on‑disk weights
+        #filename=wts,  # <-- uncomment for on-disk weights
         reuse_weights=False,
         ignore_degenerate=False,
     )
     return regridder(da)
 
 def apply_region_mask(da):
-    """Keep only Atlantic + Arctic etc. (Natural‑Earth basin ids)."""
+    """Keep only Atlantic + Arctic etc. (Natural-Earth basin ids)."""
     lon = da["lon"] if "lon" in da.coords else da["longitude"]
     lat = da["lat"] if "lat" in da.coords else da["latitude"]
     mask = regionmask.defined_regions.natural_earth_v5_0_0.ocean_basins_50.mask(lon, lat)
-    keep = [2, 6, 60, 32, 31, 17, 55]  # Atlantic + sub‑basins
+    keep = [2, 6, 60, 32, 31, 17, 55]  # Atlantic + sub-basins
     return da.where(mask.isin(keep), drop=True)
 
 def remove_coastal(da, n=2):
@@ -87,11 +89,11 @@ def remove_coastal(da, n=2):
 def compute_ekman_transport(tau_x: xr.DataArray) -> xr.DataArray:
     lat = tau_x["lat"] if "lat" in tau_x.coords else tau_x["latitude"]
     f   = 2 * OMEGA * np.sin(np.deg2rad(lat))
-    return (-tau_x / (RHO_WATER * f)).rename("U_ek")    # m² s‑1
+    return (-tau_x / (RHO_WATER * f)).rename("U_ek")    # m² s-1
 
 
-RHO_WATER = 1025.0                 # kg m‑3
-OMEGA     = 7.2921e-5              # s‑1      (Earth rotation)
+RHO_WATER = 1025.0                 # kg m-3
+OMEGA     = 7.2921e-5              # s-1      (Earth rotation)
 R_EARTH   = 6_371_000.0            # m
 
 # ----------------------------------------------------------------------
@@ -100,7 +102,7 @@ R_EARTH   = 6_371_000.0            # m
 def zonal_vol_transport_profile(ekman: xr.DataArray) -> xr.DataArray:
     """
     Integrate a surface Ekman transport field zonally to obtain a
-    latitude‑profile volume transport (Sverdrups).
+    latitude-profile volume transport (Sverdrups).
 
     Parameters
     ----------
@@ -110,18 +112,18 @@ def zonal_vol_transport_profile(ekman: xr.DataArray) -> xr.DataArray:
     Returns
     -------
     Sv : DataArray
-        Zonal‑integrated transport (10⁶ m³ s⁻¹), dims = (time, lat)
+        Zonal-integrated transport (10⁶ m³ s⁻¹), dims = (time, lat)
     """
     lat_dim, lon_dim = ekman.dims[-2], ekman.dims[-1]
     nlat, nlon       = ekman.sizes[lat_dim], ekman.sizes[lon_dim]
 
     # ------------------------------------------------------------------
-    # 1.  Build 2‑D longitude array (same shape as data)
+    # 1.  Build 2-D longitude array (same shape as data)
     # ------------------------------------------------------------------
     if ekman[lon_dim].ndim == 1:                     # regular grid
         lon_vec = ekman[lon_dim].values[:nlon]       # enforce length = nlon
         lon_2d  = np.tile(lon_vec, (nlat, 1))        # (lat, lon)
-    else:                                            # curvilinear 2‑D
+    else:                                            # curvilinear 2-D
         lon_2d  = ekman[lon_dim].values[:nlat, :nlon]
 
 
@@ -130,7 +132,7 @@ def zonal_vol_transport_profile(ekman: xr.DataArray) -> xr.DataArray:
     dlam_2d = np.gradient(np.deg2rad(lon_2d), axis=-1)
 
     # ------------------------------------------------------------------
-    # 2.  Build 2‑D latitude array (same shape)
+    # 2.  Build 2-D latitude array (same shape)
     # ------------------------------------------------------------------
     if ekman[lat_dim].ndim == 1:
         lat_vec = ekman[lat_dim].values[:nlat]       # length = nlat
@@ -161,7 +163,7 @@ def zonal_vol_transport_profile(ekman: xr.DataArray) -> xr.DataArray:
 
     Sv = (vol / 1e6).rename("Sv_ek")                             # Sverdrups
 
-    # if latitude was 2‑D, collapse to 1‑D after integration
+    # if latitude was 2-D, collapse to 1-D after integration
     if ekman[lat_dim].ndim == 2:
         lat_1d = ekman[lat_dim].values[:nlat, :nlon].mean(axis=1)
         Sv = Sv.assign_coords({lat_dim: lat_1d})
@@ -173,7 +175,7 @@ def zonal_vol_transport_profile(ekman: xr.DataArray) -> xr.DataArray:
 def build_ekman_terms(
     model,
     y_da,                  # (time, lev, rlat)
-    tauu_da,               # (time, lat, lon)  – may have 2‑D lat/lon coords
+    tauu_da,               # (time, lat, lon)  – may have 2-D lat/lon coords
     target_lat=np.arange(-30, 70 + 2.5, 2.5),
     rho0=1025.0,
     omega=7.2921e-5,
@@ -184,9 +186,9 @@ def build_ekman_terms(
       y_no_ekman – y_da minus ekman_3d
 
     Steps
-      1.  Collapse 2‑D latitude coord to 1‑D
+      1.  Collapse 2-D latitude coord to 1-D
       2.  Compute Coriolis  f(lat)
-      3.  Per‑cell Ekman transport   τu / (ρfρ₀)                [m² s⁻¹]
+      3.  Per-cell Ekman transport   τu / (ρfρ₀)                [m² s⁻¹]
       4.  Multiply by cell width  dx(lat)                       [m³ s⁻¹]
       5.  **Sum across lon**  (skip NaNs)                       [m³ s⁻¹]
       6.  Convert to mass (×ρ₀)                                 [kg s⁻¹]
@@ -195,7 +197,7 @@ def build_ekman_terms(
     """
 
     # ---------------------------------------------------------------
-    # 1) Ensure latitude is 1‑D (curvilinear → collapse)
+    # 1) Ensure latitude is 1-D (curvilinear → collapse)
     # ---------------------------------------------------------------
     if tauu_da["lat"].ndim == 2:
         lat1d = tauu_da["lat"].isel(lon=0, drop=True)
@@ -212,12 +214,12 @@ def build_ekman_terms(
     f_da = xr.DataArray(f_1d, coords={lat_dim: tauu_da[lat_dim]}, dims=[lat_dim])
 
     # ---------------------------------------------------------------
-    # 3)  Per‑cell area transport   (m² s⁻¹)
+    # 3)  Per-cell area transport   (m² s⁻¹)
     # ---------------------------------------------------------------
     TE_cell = tauu_da / (rho0 * f_da)
 
     # ---------------------------------------------------------------
-    # 4)  Zonal‑cell width  dx(lat)  →  broadcast to (lat, lon)
+    # 4)  Zonal-cell width  dx(lat)  →  broadcast to (lat, lon)
     # ---------------------------------------------------------------
     dx_1d = zonal_width(tauu_da[lat_dim], tauu_da[lon_dim])       # np.array(len(lat))
     dx_da = xr.DataArray(dx_1d, coords={lat_dim: tauu_da[lat_dim]}, dims=[lat_dim])
@@ -236,7 +238,7 @@ def build_ekman_terms(
     TE_mass = (TE_vol * rho0).rename("ekman_mass")                # kg s⁻¹
 
     # ---------------------------------------------------------------
-    # 7)  Interpolate to y‑data latitude grid (dim 'rlat')
+    # 7)  Interpolate to y-data latitude grid (dim 'rlat')
     # ---------------------------------------------------------------
     y_lat_dim = [d for d in y_da.dims if "lat" in d][0]   # usually 'rlat'
 
@@ -245,16 +247,16 @@ def build_ekman_terms(
         kwargs={"fill_value": "extrapolate"},
     )
 
-    # ❶ drop the helper coordinate that xarray added
+    # (1) drop the helper coordinate that xarray added
     if y_lat_dim in TE_mass_i.coords:
         TE_mass_i = TE_mass_i.drop_vars(y_lat_dim)
 
-    # ❷ now safely rename the dimension
+    # (2) now safely rename the dimension
     if lat_dim != y_lat_dim:
         TE_mass_i = TE_mass_i.rename({lat_dim: y_lat_dim})
 
     # ---------------------------------------------------------------
-    # 8)  Broadcast to 3‑D & subtract
+    # 8)  Broadcast to 3-D & subtract
     # ---------------------------------------------------------------
     ekman_3d = TE_mass_i.broadcast_like(y_da).rename("ekman")     # kg s⁻¹
     y_no_ekman = (y_da - ekman_3d).rename("y_no_ekman")
@@ -269,22 +271,22 @@ def build_ekman_terms(
     rho0=RHO_WATER,
 ):
     """
-    Returns ekman_3d  (kg s‑1, broadcast to y_da)  and  y_no_ekman
+    Returns ekman_3d  (kg s-1, broadcast to y_da)  and  y_no_ekman
     """
 
-    # -------- a) collapse 2‑D lat to 1‑D if needed ----------------------
+    # -------- a) collapse 2-D lat to 1-D if needed ----------------------
     if tauu_da["lat"].ndim == 2:
         tauu_da = tauu_da.assign_coords(lat=tauu_da["lat"].isel(lon=0, drop=True), lon=tauu_da["lon"].isel(lat=0, drop=True))
 
-    # -------- b) per‑cell Ekman velocity (m² s‑1) -----------------------
-    U_ek = compute_ekman_transport(tauu_da)            # m² s‑1
+    # -------- b) per-cell Ekman velocity (m² s-1) -----------------------
+    U_ek = compute_ekman_transport(tauu_da)            # m² s-1
 
-    # -------- c) zonal integral → volume transport (m³ s‑1) ------------
-    Sv_da = zonal_vol_transport_profile(U_ek)          # Sverdrups (10⁶ m³ s‑1)
-    vol_da = (Sv_da * 1e6).rename("vol_ek")            # m³ s‑1
+    # -------- c) zonal integral → volume transport (m³ s-1) ------------
+    Sv_da = zonal_vol_transport_profile(U_ek)          # Sverdrups (10⁶ m³ s-1)
+    vol_da = (Sv_da * 1e6).rename("vol_ek")            # m³ s-1
 
-    # -------- d) mass transport (kg s‑1) -------------------------------
-    mass_da = (vol_da * rho0).rename("ekman_mass")     # kg s‑1
+    # -------- d) mass transport (kg s-1) -------------------------------
+    mass_da = (vol_da * rho0).rename("ekman_mass")     # kg s-1
 
     # -------- e) interpolate to y_da latitude grid ---------------------
     y_lat_dim = [d for d in y_da.dims if "lat" in d][0]   # 'rlat'
@@ -305,9 +307,9 @@ def build_ekman_terms(
 def compute_spatial_stats(da):
     return da.mean("time"), da.std("time")
 
-# ───────────────────────────────────────────────────────────────────────
-# Variable‑specific preprocessors
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
+# Variable-specific preprocessors
+# -----------------------------------------------------------------------
 def process_x_var(
     var,
     file_list,
@@ -367,7 +369,7 @@ def process_x_var(
         ).rename(f"minus_basin_mean_raw")
         result[minus_da.name] = minus_da
 
-    # low‑pass every field in result → add new entries
+    # low-pass every field in result → add new entries
 
     for base_name, base_da in list(result.items()):
         for lpf_key, cutoff in lowpass_cutoffs.items():
@@ -385,7 +387,7 @@ def process_x_var(
 
 def process_y_var(model, y_var, files, monthly,
                   lowpass_cutoffs, fs, order=5):
-    """Load MOC, vertical slice, interp depth/lat, low‑pass."""
+    """Load MOC, vertical slice, interp depth/lat, low-pass."""
     da_list = []
     for f in files:
         try:
@@ -394,7 +396,7 @@ def process_y_var(model, y_var, files, monthly,
                     continue
                 da = ds[y_var]
 
-                # --- multi‑basin handling ----------------------------------
+                # --- multi-basin handling ----------------------------------
                 if "3basin" in da.dims:
                     da = da.rename({"3basin": "basin"})
                 if "basin" in da.dims:
@@ -484,9 +486,9 @@ def process_y_var(model, y_var, files, monthly,
 
     return result
 
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 # Main driver
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 def preprocess_and_save_zarr_by_model(
     base_dir, models, scenarios, x_vars, target_grid,
     monthly, lowpass_cutoffs, fs,
@@ -519,7 +521,7 @@ def preprocess_and_save_zarr_by_model(
 
 
             if x_group:
-                # ─── Compute dtauu_dy for raw + apply LPFs ─────────────────────────
+                # --- Compute dtauu_dy for raw + apply LPFs -------------------------
                 if "tauu_raw" in x_group:
                     da_tauu = x_group["tauu_raw"]
 
@@ -614,7 +616,7 @@ def preprocess_and_save_zarr_by_model(
                         y_group[lpf_key] = da
                     scen["y"] = y_group
             else:
-                print(f"[{model}/{scenario}] no y‑var")
+                print(f"[{model}/{scenario}] no y-var")
 
             # --------- Ekman & y_no_ekman ----------------------------------
             if (
@@ -684,11 +686,11 @@ def preprocess_and_save_zarr_by_model(
 
         dump(root, out)
         zarr.consolidate_metadata(zpath)
-        print(f"[✓] {model} → {zpath}")
+        print(f"{model} → {zpath}")
 
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 if __name__ == "__main__":
-    base_dir = "/home/am334/link_am334/praki/cmip6_data"
+    base_dir = f"{_DATA_ROOT}/praki/cmip6_data"
 
     models = [
          #"UKESM1-1-LL"

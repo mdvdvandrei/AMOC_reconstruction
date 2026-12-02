@@ -12,6 +12,8 @@ Outputs (per variable & held-out model):
   - results CSVs + ALL-MODELS trend plots
 """
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -38,7 +40,7 @@ try:
 except Exception:
     _HAVE_SNS = False
 
-# Your datasets
+# Datasets
 from amoc.dataset_for_cesm2_LE import PreprocessedCMIP6Dataset_LE
 from amoc.datasets_cmip_zarr import PreprocessedCMIP6Dataset  # only for LAST_30_YEARS branch if you use it
 
@@ -492,7 +494,7 @@ START_YEAR = 1855
 def years_per_sample(member_ids, start_year=START_YEAR):
     member_ids = np.asarray(member_ids)
     years = np.empty(member_ids.shape[0], dtype=int)
-    # assume samples for each member are contiguous (as in your dataset)
+    # assume samples for each member are contiguous
     uniq = []
     first_idx = {}
     for i, m in enumerate(member_ids):
@@ -524,7 +526,7 @@ def gaussian_crps(mu, sigma, y, eps=1e-8):
 # AMOC′ overlay from SST′
 START_YEAR = 1855
 USE_SST_INDEX = True
-SST_CSV = "/home/am334/link_am334/data/sst_amoc_fingerprint_spg_minus_global_DJFMAM.csv"
+SST_CSV = f"{_DATA_ROOT}/data/sst_amoc_fingerprint_spg_minus_global_DJFMAM.csv"
 RECON_A_SV = 0.2648
 RECON_B_SV_PER_C = 1.6057
 SST_BASELINE_YEARS = 100
@@ -1254,7 +1256,7 @@ def evaluate_cesm2_test_across_folds(val_models: list[str],
 
 
 
-                # --- NEW: Per-model scatter of trends (True vs NN) for each x_var ---
+                # --- Per-model scatter of trends (True vs NN) for each x_var ---
     for v in x_vars:
         sim_tr = [x for x in per_var_slopes[v]["sim"] if np.isfinite(x)]
         nn_tr  = [x for x in per_var_slopes[v]["nn"]  if np.isfinite(x)]
@@ -1763,7 +1765,7 @@ def main():
             row[f"std_true_{var}"] = round(std_true, 3)
 
 
-            # NEW: save per-model metrics
+            # Save per-model metrics
             aw.add_model_metrics(model=model_name, var=var, r2=r2, corr=corr,
                                  std_pred=std_pred, std_true=std_true, crps=crps)
 
@@ -2111,7 +2113,7 @@ def main():
 
 
 
-                # --- NEW: Per-model scatter of trends (True vs NN) for each x_var ---
+                # --- Per-model scatter of trends (True vs NN) for each x_var ---
         for v in x_vars:
             sim_tr = [x for x in per_var_slopes[v]["sim"] if np.isfinite(x)]
             nn_tr  = [x for x in per_var_slopes[v]["nn"]  if np.isfinite(x)]
@@ -2255,7 +2257,7 @@ def main():
                 title=f"PIT histogram — {model_name}"
             )
 
-            # NEW: also persist PIT values for later re-binning
+            # Persist PIT values for later re-binning
             u = gaussian_pit(mu_cat, sig_cat, tgt_cat)
             aw.save_pit(model=model_name, u=u)
 
@@ -2418,7 +2420,7 @@ def main():
             title="Coverage vs Nominal — ALL MODELS"
         )
 
-        # NEW: Mean across models (with bootstrap CI and sample-count weighting)
+        # Mean across models (with bootstrap CI and sample-count weighting)
         C = np.stack(all_models_cover_curves, axis=0)  # [M,K]
         plot_coverage_mean(
             all_models_cov_nominals, C,
@@ -2662,7 +2664,7 @@ def main():
         print(f"Saved figure: {out_path}")
 
 
-        # --- NEW: ALL-MODELS scatter of trends (True vs NN) for each x_var ---
+        # --- ALL-MODELS scatter of trends (True vs NN) for each x_var ---
     for v in x_vars:
         sim_tr = [x for x in all_per_var_slopes[v]["sim"] if np.isfinite(x)]
         nn_tr  = [x for x in all_per_var_slopes[v]["nn"]  if np.isfinite(x)]

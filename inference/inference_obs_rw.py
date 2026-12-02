@@ -2,10 +2,16 @@
 # -*- coding: utf-8 -*-
 
 # ===============================================================
-#  BNN μ(t) + Robust Trend Uncertainty (ALL METHODS) → 2 panels
-#  Nature-like aesthetics + explicit colors for lines
+#  Observation-based AMOC reconstructions (HadISST SST, DUACS SSH)
+#  from the trained DL models, with uncertainties and trend diagnostics.
+#  The trends reported in the paper are computed in
+#  figures/trend_tables.py (GLS with AR(1) errors). The HAC and MBB
+#  estimators below are kept only as diagnostics.
 # ===============================================================
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
+_DATA_ROOT_DAT1 = _os.environ.get("AMOC_DATA_ROOT", "/dat1/am334")
 import os, glob, warnings, csv, sys
 from pathlib import Path
 
@@ -29,7 +35,7 @@ import pandas as pd
 import dask
 dask.config.set(scheduler='synchronous')
 
-# ─── Your model/dataset imports ────────────────────────────────
+# --- Model and dataset imports ---------------------------------
 from amoc.models import ResidualCNNHet
 from amoc.obs_datasets import (
     lowpass_filter,
@@ -44,9 +50,9 @@ try:
 except Exception:
     WEIGHTS_ROOT_DIR = "weights"
 
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 #  Config
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 TOP_X_RANGE       = (np.datetime64('1900-01-01'), np.datetime64('2024-12-31'))
 BOTTOM_WINDOW     = (np.datetime64('1990-01-01'), np.datetime64('2000-12-31'))
 SST_TREND_WIN     = (np.datetime64('1900-01-01'), np.datetime64('2000-12-31'))
@@ -72,9 +78,9 @@ HAC_HINT_L_SSH    = 48
 OUT_DIR  = "bnn_real_world_rec"
 CSV_PATH = os.path.join(OUT_DIR, "trend_summary.csv")
 
-# ───────────────────────────────────────────────────────────────
-#  Nature-like plotting helpers
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
+#  Plotting helpers
+# ---------------------------------------------------------------
 OKABE_ITO = {
     "blue":   "#0072B2",  # Reconstruction
     "orange": "#D55E00",  # ECCO
@@ -125,9 +131,9 @@ def box_axes(ax, lw=1.0, color="black"):
         spine.set_linewidth(lw)
         spine.set_color(color)
 
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 #  Numerics & covariance helpers
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 def safe_inv_sym(A: np.ndarray, jitter: float = 1e-12) -> np.ndarray:
     A = np.asarray(A, float); A = 0.5 * (A + A.T)
     d = np.max(np.diag(A)); d = 1.0 if (not np.isfinite(d) or d <= 0) else d
@@ -152,9 +158,9 @@ def estimate_rho_yw(y: np.ndarray, sigma_t: np.ndarray | None = None) -> float:
     rho = c1 / c0
     return float(np.clip(rho, -0.98, 0.98))
 
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 #  ACF/IACT helpers
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 def _acf(x, max_lag=None):
     x = np.asarray(x, float); x = x - x.mean(); T = len(x)
     if max_lag is None: max_lag = min(T-2, 600)
@@ -170,9 +176,9 @@ def _iact_from_resid(resid):
     iact = 1.0 + 2.0 * pos.sum()
     return float(np.clip(iact, 1.0, len(resid)/2))
 
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 #  Trend-uncertainty estimators
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 def wls_hac_trend_ci(y, sigma_t, t_idx=None, L=None, alpha=0.05, prewhiten=False, L_floor=0):
     """
     WLS slope CI with HAC (Bartlett).
@@ -260,7 +266,7 @@ def load_proxy_series_nc(nc_path: str,
     s_anom.name = f"Caesar/HadISST ×{factor:g} (Sv; base {baseline[0]}–{baseline[1]})"
     return s_anom
     
-PROXY_NC = "/dat1/am334/figs/data/AMOC_Caesar_HadISST_LPF10.nc"
+PROXY_NC = f"{_DATA_ROOT_DAT1}/figs/data/AMOC_Caesar_HadISST_LPF10.nc"
 
 
 
@@ -440,6 +446,11 @@ def gls_profile_ci(y, sigma_t, t_idx=None, rho=None, alpha=0.05, grid_mult=8):
     return slope_hat, float(beta_hat[0]), lo, hi, {"cov_beta": cov_beta, "rho": rho}
 
 def compute_trend_ci(y, sigma_t, t_idx, method="hac", hint_block_len=None, hac_L_floor=0):
+    """Trend and 95% CI with one of several estimators (diagnostics only).
+
+    The trends reported in the paper are computed in figures/trend_tables.py
+    (GLS with AR(1) errors).
+    """
     if method == "hac":
         s,i,lo,hi,info = wls_hac_trend_ci(y, sigma_t, t_idx=t_idx, L=None, alpha=0.05,
                                           prewhiten=False, L_floor=hac_L_floor)
@@ -483,9 +494,9 @@ def slope_two_sigma_from_info(method_key, info):
 def scale_vals(*vals, factor):
     return [v * factor for v in vals]
 
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 #  BNN predictions
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 def get_bnn_predictions(dataset, weight_pattern, in_ch, out_dim,
                         device=None, batch_size=8):
     loader = DataLoader(dataset, batch_size=batch_size,
@@ -527,9 +538,9 @@ def get_bnn_predictions(dataset, weight_pattern, in_ch, out_dim,
     total_sigma= np.sqrt(alea_sigma**2 + epi_sigma**2)
     return all_mus, all_sigs, mu_mean, alea_sigma, epi_sigma, total_sigma
 
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 #  Utility: run all methods & print/save
-# ───────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------
 def run_all_methods_and_report(series_name, y, sigma_t, t_idx, factor, years_str, rows_accum,
                                hint_block_len=None, hac_L_floor=0):
     methods = ["hac", "mbb", "gls_boot", "gls_boot_around_ols"]
@@ -655,7 +666,7 @@ if __name__ == "__main__":
 
     factor = 12 * 100  # monthly slope → Sv/century
 
-    # ── 1) SST ─────────────────────────────────────────────────
+    # -- 1) SST -------------------------------------------------
     sst_file = "data/processed_HadISST_sst.nc"
     sst_ds   = PreprocessedDataset(
         sst_file, variable="__xarray_dataarray_variable__",
@@ -680,7 +691,7 @@ if __name__ == "__main__":
     t_sst = np.arange(m_tr_sst.sum(), dtype=float)
     years_sst = f"{times_sst[m_tr_sst][0].astype('M8[Y]').item().year}–{times_sst[m_tr_sst][-1].astype('M8[Y]').item().year}"
 
-    # ── 2) SSH ─────────────────────────────────────────────────
+    # -- 2) SSH -------------------------------------------------
     ssh_zarr_path = "duacs_data_6_may.zarr"
     ssh_ds = PreprocessedSSHDatasetFromZarr(
         ssh_zarr_path, variable="__xarray_dataarray_variable__", lpf="LPF24",
@@ -702,7 +713,7 @@ if __name__ == "__main__":
     t_ssh = np.arange(len(mu_ssh), dtype=float)
     years_ssh = f"{times_ssh[0].astype('M8[Y]').item().year}–{times_ssh[-1].astype('M8[Y]').item().year}"
 
-    # ── 3) Run ALL methods & print summary ─────────────────────
+    # -- 3) Run ALL methods & print summary ---------------------
     rows = []
     run_all_methods_and_report("SST→AMOC", y_sst, s_sst, t_sst, factor, years_sst, rows,
                                hint_block_len=HINT_BLOCK_LEN_SST, hac_L_floor=HAC_HINT_L_SST)
@@ -720,7 +731,7 @@ if __name__ == "__main__":
         for r in rows: writer.writerow(r)
     print(f"\n[INFO] Saved summary → {CSV_PATH}")
 
-    # ── 4) Build figure (anomalies & matched scale) ─────────────────────────────
+    # -- 4) Build figure (anomalies & matched scale) -----------------------------
 
     TOP_X_RANGE = (np.datetime64('1900-01-01'), np.datetime64('2024-12-31'))
 
@@ -769,7 +780,7 @@ if __name__ == "__main__":
     )
 
     # ---------- Load/prepare CMIP6 MMM (same as before) ----------
-    csv_path = Path("/home/am334/link_am334/ECCO_data/forced_amoc_26N_noLPF/MULTIMODEL_AMOC26N_forced_mean_1850_2030.csv")
+    csv_path = Path(f"{_DATA_ROOT}/ECCO_data/forced_amoc_26N_noLPF/MULTIMODEL_AMOC26N_forced_mean_1850_2030.csv")
     df = pd.read_csv(csv_path)
     time_col = next((c for c in df.columns if c.lower() in ("time","date","datetime")), None)
 
@@ -874,7 +885,7 @@ if __name__ == "__main__":
 
     # ---------- BOTTOM PANEL (SSH → AMOC; 1990–2024), matched pixel scale ----------
     # Ekman aligned to SSH grid
-    ek_fn = "/home/am334/link_am334/ECCO_data/ekman_transport_26p5N_monthly_Sv.nc"
+    ek_fn = f"{_DATA_ROOT}/ECCO_data/ekman_transport_26p5N_monthly_Sv.nc"
     ek = xr.open_dataset(ek_fn)["ekman_transport"].sortby("time")
     times_da = xr.DataArray(times_ssh, dims="time")
     ek_i = ek.interp(time=times_da).ffill("time").bfill("time")
@@ -909,7 +920,7 @@ if __name__ == "__main__":
 
     # ECCO (optional, unchanged)
     try:
-        ds_ecco = xr.open_dataset("/dat1/am334/ECCO_data/amoc_residual_26N5_Sv_monthly.nc")
+        ds_ecco = xr.open_dataset(f"{_DATA_ROOT_DAT1}/ECCO_data/amoc_residual_26N5_Sv_monthly.nc")
         ecco = ds_ecco["amoc_residual"][24:].copy()
         ecco_lp = lowpass_filter(ecco, 1/24, 5, 1, 48)
         ECCO_OFFSET_MODE = 14.5
@@ -1008,7 +1019,7 @@ if __name__ == "__main__":
     # ===========================
     try:
         # Where the split MMM CSVs live (produced by your earlier script)
-        CMIP_SPLIT_DIR = "/home/am334/link_am334/ECCO_data/forced_amoc_26N_noLPF"
+        CMIP_SPLIT_DIR = f"{_DATA_ROOT}/ECCO_data/forced_amoc_26N_noLPF"
         CSV_HIGH = os.path.join(CMIP_SPLIT_DIR, "MULTIMODEL_AMOC26N_forced_mean_1850_2030_HIGH_ADRHD.csv")
         CSV_LOW  = os.path.join(CMIP_SPLIT_DIR, "MULTIMODEL_AMOC26N_forced_mean_1850_2030_LOW_ADRHD.csv")
 
@@ -1172,7 +1183,7 @@ if __name__ == "__main__":
     try:
         print("\n[INFO] Building Extra Figure 1b: SST NN vs HIGH/LOW with model spread...")
 
-        CMIP_SPLIT_DIR = "/home/am334/link_am334/ECCO_data/forced_amoc_26N_noLPF"
+        CMIP_SPLIT_DIR = f"{_DATA_ROOT}/ECCO_data/forced_amoc_26N_noLPF"
 
         # Define HIGH and LOW model groups (from adr_hd_groups.txt)
         HIGH_MODELS = [
@@ -1320,7 +1331,7 @@ if __name__ == "__main__":
     try:
         print("\n[INFO] Building Extra Figure 1c: SST NN vs LOW/MID/HIGH aerosol forcing...")
 
-        CMIP_SPLIT_DIR_1c = "/home/am334/link_am334/ECCO_data/forced_amoc_26N_noLPF"
+        CMIP_SPLIT_DIR_1c = f"{_DATA_ROOT}/ECCO_data/forced_amoc_26N_noLPF"
         CSV_HIGH_1c = os.path.join(CMIP_SPLIT_DIR_1c, "MULTIMODEL_AMOC26N_forced_mean_1850_2030_HIGH_ADRHD.csv")
         CSV_LOW_1c  = os.path.join(CMIP_SPLIT_DIR_1c, "MULTIMODEL_AMOC26N_forced_mean_1850_2030_LOW_ADRHD.csv")
         CSV_MID_1c  = os.path.join(CMIP_SPLIT_DIR_1c, "MULTIMODEL_AMOC26N_forced_mean_1850_2030.csv")
@@ -1734,7 +1745,7 @@ if __name__ == "__main__":
 
         # 1) Ekman aligned to SSH grid (reuse if present)
         if 'ek_vals' not in locals():
-            ek_fn = "/home/am334/link_am334/ECCO_data/ekman_transport_26p5N_monthly_Sv.nc"
+            ek_fn = f"{_DATA_ROOT}/ECCO_data/ekman_transport_26p5N_monthly_Sv.nc"
             ek = xr.open_dataset(ek_fn)["ekman_transport"].sortby("time")
             ssh_time_da = xr.DataArray(times_ssh, dims="time")
             ek_i = ek.interp(time=ssh_time_da).ffill("time").bfill("time")
@@ -1880,7 +1891,7 @@ if __name__ == "__main__":
         sst_lpf24_sigma = (tot_sst_lpf24 if USE_TOTAL_SIGMA else alea_sst_lpf24)
         
         # --- Load Ekman transport and align to both SSH and RAPID grids ---
-        ek_fn = "/home/am334/link_am334/ECCO_data/ekman_transport_26p5N_monthly_Sv.nc"
+        ek_fn = f"{_DATA_ROOT}/ECCO_data/ekman_transport_26p5N_monthly_Sv.nc"
         ek_ds = xr.open_dataset(ek_fn)
         ek_raw = ek_ds["ekman_transport"].sortby("time")
         
@@ -2111,10 +2122,10 @@ if __name__ == "__main__":
                     "tot": tot_sst,
                     "times": times_sst,
                 }
-                print(f"    ✓ {sst_name}: {len(times_sst)} months, ref_mean={ref_mean:.2f} Sv")
+                print(f"    {sst_name}: {len(times_sst)} months, ref_mean={ref_mean:.2f} Sv")
                 
             except Exception as e:
-                print(f"    ✗ {sst_name} failed: {e}")
+                print(f"    [ERROR] {sst_name} failed: {e}")
                 import traceback
                 traceback.print_exc()
                 continue
@@ -2122,7 +2133,7 @@ if __name__ == "__main__":
         if len(multi_sst_results) == 0:
             print(f"[WARN] No SST datasets loaded, skipping...")
         else:
-            # ── Load RAPID and compute anomaly ────────────────────────
+            # -- Load RAPID and compute anomaly ------------------------
             rapid_anom = None
             rapid_times_raw = None
             try:
@@ -2139,11 +2150,11 @@ if __name__ == "__main__":
                 # Just center RAPID to have zero mean over its full extent for visualization
                 rapid_anom = rapid_lp - np.nanmean(rapid_lp)
                 ds_moc_rapid.close()
-                print(f"    ✓ RAPID loaded: {len(rapid_times_raw)} months")
+                print(f"    RAPID loaded: {len(rapid_times_raw)} months")
             except Exception as e:
                 print(f"[WARN] RAPID not loaded: {e}")
             
-            # ── Plot ANOMALY comparison figure ────────────────────────
+            # -- Plot ANOMALY comparison figure ------------------------
             fig, ax = plt.subplots(figsize=(12, 5), dpi=170)
             
             # Plot each SST product anomaly
@@ -2180,7 +2191,7 @@ if __name__ == "__main__":
             plt.close(fig)
             print(f"[PLOT] Saved → {out_multi}")
 
-            # ── HadISST-only plot (standard model) ─────────────────────────
+            # -- HadISST-only plot (standard model) -------------------------
             if "HadISST" in multi_sst_results:
                 res_h = multi_sst_results["HadISST"]
                 fig_h, ax_h = plt.subplots(figsize=(12, 5), dpi=170)
@@ -2202,7 +2213,7 @@ if __name__ == "__main__":
                 plt.close(fig_h)
                 print(f"[PLOT] Saved → {out_hadisst}")
 
-            # ── HadISST vs COBE only (extra_fig1c style, no CMIP6) ─────────────
+            # -- HadISST vs COBE only (extra_fig1c style, no CMIP6) -------------
             if "HadISST" in multi_sst_results and "COBE-SST2" in multi_sst_results:
                 from scipy.signal import butter as _butter_hc, sosfiltfilt as _sos_hc
                 BASE_T0_1c, BASE_T1_1c = "1900-01-01", "1940-12-31"
@@ -2240,7 +2251,7 @@ if __name__ == "__main__":
                 plt.close(fig_hc)
                 print(f"[PLOT] Saved → {out_hc}")
             
-            # ── Save data to NetCDF ────────────────────────────────────
+            # -- Save data to NetCDF ------------------------------------
             for sst_name, res in multi_sst_results.items():
                 nc_out = os.path.join(OUT_DIR, f"amoc_anom_from_{sst_name.replace(' ', '_').lower()}_lpf10.nc")
                 ds_out = xr.Dataset({
@@ -2257,7 +2268,7 @@ if __name__ == "__main__":
                 ds_out.to_netcdf(nc_out)
                 print(f"[DATA] Saved → {nc_out}")
             
-            # ── Compute and save trend summary for each SST product ────────
+            # -- Compute and save trend summary for each SST product --------
             print("\n[INFO] Computing trends for each SST product...")
             
             # Define trend windows
@@ -2382,10 +2393,10 @@ if __name__ == "__main__":
                     "tot": tot_sst,
                     "times": times_sst,
                 }
-                print(f"    ✓ {sst_name} (detrended): {len(times_sst)} months, ref_mean={ref_mean:.2f} Sv")
+                print(f"    {sst_name} (detrended): {len(times_sst)} months, ref_mean={ref_mean:.2f} Sv")
 
             except Exception as e:
-                print(f"    ✗ {sst_name} failed: {e}")
+                print(f"    [ERROR] {sst_name} failed: {e}")
                 import traceback
                 traceback.print_exc()
                 continue
@@ -2426,7 +2437,7 @@ if __name__ == "__main__":
             plt.close(fig)
             print(f"[PLOT] Saved → {out_multi_det}")
 
-            # ── HadISST-only plot (detrended model) ─────────────────────────
+            # -- HadISST-only plot (detrended model) -------------------------
             if "HadISST" in multi_sst_results_detrended:
                 res_hd = multi_sst_results_detrended["HadISST"]
                 fig_hd, ax_hd = plt.subplots(figsize=(12, 5), dpi=170)
@@ -2448,10 +2459,10 @@ if __name__ == "__main__":
                 plt.close(fig_hd)
                 print(f"[PLOT] Saved → {out_hadisst_det}")
 
-            # ── Detrended vs standard comparison + CMIP6 (extra_fig1c style) ──
+            # -- Detrended vs standard comparison + CMIP6 (extra_fig1c style) --
             if "HadISST" in multi_sst_results_detrended and "HadISST" in multi_sst_results:
                 from scipy.signal import butter as butter_dc, sosfiltfilt as sosfiltfilt_dc
-                CMIP_SPLIT_DIR_1c = "/home/am334/link_am334/ECCO_data/forced_amoc_26N_noLPF"
+                CMIP_SPLIT_DIR_1c = f"{_DATA_ROOT}/ECCO_data/forced_amoc_26N_noLPF"
                 CSV_HIGH_1c = os.path.join(CMIP_SPLIT_DIR_1c, "MULTIMODEL_AMOC26N_forced_mean_1850_2030_HIGH_ADRHD.csv")
                 CSV_LOW_1c  = os.path.join(CMIP_SPLIT_DIR_1c, "MULTIMODEL_AMOC26N_forced_mean_1850_2030_LOW_ADRHD.csv")
                 CSV_MID_1c  = os.path.join(CMIP_SPLIT_DIR_1c, "MULTIMODEL_AMOC26N_forced_mean_1850_2030.csv")

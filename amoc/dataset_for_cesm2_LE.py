@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 import os
 import numpy as np
 import xarray as xr
@@ -22,7 +24,7 @@ class PreprocessedCMIP6Dataset_LE(Dataset):
         lpf="raw",
         local=False,
         noise=None,
-        member_selection="all"     # NEW: "all" | "first" | list of member IDs
+        member_selection="all"     # "all" | "first" | list of member IDs
     ):
         assert target_group in {"y", "y_no_ekman", "ekman"}
         self.target_group = target_group
@@ -40,14 +42,14 @@ class PreprocessedCMIP6Dataset_LE(Dataset):
         self.stride = 12 if lpf in ("LPF120") else 12
 
         # ----------------------------------------------------------------
-        # global & per‑model norm‑stats (load from previous dataset structure)
+        # global & per-model norm-stats (load from previous dataset structure)
         # ----------------------------------------------------------------
         self.global_norm_stats = {"x": {}, "y": {}, "y_no_ekman": {}, "ekman": {}}
         self.norm_stats = {m: {"x": {}, "y": {}, "y_no_ekman": {}, "ekman": {}} for m in models}
 
         def _load_stats(model_name, tgt_dict):
             """Load normalization stats from previous dataset structure."""
-            path = os.path.join("/home/am334/link_am334/moc_mmodel/monthly_1deg_grid_with_coasts_EK_minus", f"output_data_{model_name}.zarr")
+            path = os.path.join(f"{_DATA_ROOT}/moc_mmodel/monthly_1deg_grid_with_coasts_EK_minus", f"output_data_{model_name}.zarr")
             try:
                 root = zarr.open_group(path, mode="r")
             except Exception:
@@ -206,7 +208,7 @@ class PreprocessedCMIP6Dataset_LE(Dataset):
 
         x_data_concat = np.stack(x_data_list, axis=0)
 
-        # ------------- Y‑like target  -----------------------------------
+        # ------------- Y-like target  -----------------------------------
         y_arr_path = os.path.join(store_path, scenario, member, self.target_group, self.lpf)
         y_arr = zarr.open_array(y_arr_path, mode="r")
         y_data = np.asarray(y_arr[time_idx]).astype(np.float32)
@@ -271,7 +273,7 @@ class PreprocessedCMIP6Dataset_LE(Dataset):
 if __name__ == "__main__":
 
     dataset = PreprocessedCMIP6Dataset_LE(
-        zarr_dir="/home/am334/link_am334/moc_mmodel/monthly_stream_zarr",
+        zarr_dir=f"{_DATA_ROOT}/moc_mmodel/monthly_stream_zarr",
         models=["CESM2"],
         x_vars=["tos"],
         scenarios=["historical"],
