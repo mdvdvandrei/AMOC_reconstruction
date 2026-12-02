@@ -12,6 +12,8 @@ using ``series.parquet`` and ``metrics.parquet``. Example artifact layout:
 ``artifacts/2026-02-25/<save_name>/historical/``.
 """
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 import json
 import sys
 from pathlib import Path
@@ -29,7 +31,7 @@ from matplotlib.legend_handler import HandlerTuple
 from matplotlib.patches import Patch
 from amoc.model_selection import CMIP6_MODELS
 
-# ── Config ────────────────────────────────────────────────────────────────────
+# -- Config --------------------------------------------------------------------
 DATE       = "2026-02-17"
 SAVE_NAME  = "lpf10_years"
 SCENARIO   = "historical"
@@ -49,7 +51,7 @@ METHODS = ["SST index", "DL SST", "DL SSH"]
 COLORS  = ["#7F7F7F", "#0072B2", "#D55E00"]
 
 # SST index → AMOC (same as plot_composite_figure / inference)
-SST_CSV = Path("/home/am334/link_am334/data/sst_amoc_fingerprint_spg_minus_global_DJFMAM.csv")
+SST_CSV = Path(f"{_DATA_ROOT}/data/sst_amoc_fingerprint_spg_minus_global_DJFMAM.csv")
 RECON_A_SV = 0.2648
 RECON_B_SV_PER_C = 1.6057
 SST_BASELINE_YEARS = 100
@@ -145,7 +147,7 @@ def _sst_index_abs_err_per_model(
         return pd.Series(dtype=float)
     return pd.concat(per_mem, axis=1).mean(axis=1)
 
-# ── Style (publication clean) ─────────────────────────────────────────────────
+# -- Style (publication clean) -------------------------------------------------
 mpl.rcParams.update({
     "figure.dpi":       140,
     "savefig.dpi":      600,

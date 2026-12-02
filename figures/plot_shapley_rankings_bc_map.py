@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -17,7 +19,7 @@ import pandas as pd
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 
-ROOT = Path("/home/am334/link_am334/moc_mmodel")
+ROOT = Path(f"{_DATA_ROOT}/moc_mmodel")
 SRC = ROOT / "shapley_exact_temporal"
 OUT = ROOT / "bnn_real_world_rec" / "reviewer_response"
 

@@ -11,6 +11,8 @@
 #  Andrei Medvedev · CMIP5 rewrite (Oct 2025)
 # ----------------------------------------------------------------------
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 import os, glob, warnings
 import numpy as np
 import xarray as xr
@@ -22,9 +24,9 @@ import zarr
 
 warnings.filterwarnings("ignore")
 
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 # Globals
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 R_earth = 6_371_000.0  # m
 RHO_WATER = 1025.0     # kg m-3
 OMEGA     = 7.2921e-5  # s-1
@@ -32,7 +34,7 @@ R_EARTH   = 6_371_000.0
 WEIGHTS_PARENT_DIR = "regrid_weights"
 os.makedirs(WEIGHTS_PARENT_DIR, exist_ok=True)
 
-# CMIP5 Y-var + basin mapping (your list)
+# CMIP5 Y-var + basin mapping
 MODEL_YVAR = {
     "ACCESS1-0":   ("msftyyz", 0),  # Atlantic = 0
     "ACCESS1-3":   ("msftyyz", 0),
@@ -49,9 +51,9 @@ MODEL_YVAR = {
 
 DEFAULT_YVAR = ("msftmyz", 0)  # fallback if an unseen CMIP5 model appears
 
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 # Helper functions
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 def zonal_width(lat, lon):
     """Grid-cell zonal width (m)."""
     dlon = np.deg2rad(float(lon.diff("lon").mean()))
@@ -180,9 +182,9 @@ def build_ekman_terms(model, y_da, tauu_da, rho0=RHO_WATER):
 def compute_spatial_stats(da):
     return da.mean("time"), da.std("time")
 
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 # Variable-specific preprocessors
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 def process_x_var(
     var, file_list, target_grid, monthly, lowpass_cutoffs, fs, weights_dir,
 ):
@@ -300,9 +302,9 @@ def process_y_var(model, files, monthly, lowpass_cutoffs, fs, order=5):
         result[lpf_key] = xr.DataArray(filt, coords=combined.coords, dims=combined.dims)
     return result
 
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 # Main driver
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 def _pick_member_dir(model_path, prefer="r1i1p1"):
     """Return a member directory path. Prefer `prefer*` if exists, else first found."""
     if not os.path.isdir(model_path):
@@ -451,7 +453,7 @@ def preprocess_and_save_zarr_by_model(
                             pi_stats[grp_key][key] = {"mean": mu, "std": sig}
                 out["piControl_stats"] = pi_stats
 
-        # --------------- write Zarr (same structure as your CMIP6 script) ---------------
+        # --------------- write Zarr (same structure as the CMIP6 script) ---------------
         zpath = output_zarr_template.format(model=model)
         root = zarr.open_group(zpath, mode="w")
 
@@ -469,16 +471,16 @@ def preprocess_and_save_zarr_by_model(
 
         dump(root, out)
         zarr.consolidate_metadata(zpath)
-        print(f"[✓] {model} → {zpath}")
+        print(f"{model} → {zpath}")
 
-# ───────────────────────────────────────────────────────────────────────
+# -----------------------------------------------------------------------
 if __name__ == "__main__":
     # Directory layout expected:
     # <base_dir>/<model>/<scenario>/<member>/<variable>/*.nc
     # e.g., /.../cmip5_data/ACCESS1-0/historical/r1i1p1/tos/*.nc
-    base_dir = "/home/am334/link_am334/praki/cmip5_data"
+    base_dir = f"{_DATA_ROOT}/praki/cmip5_data"
 
-    # Your CMIP5 set
+    # CMIP5 models
     models = ["ACCESS1-0", "CanESM2", "MPI-ESM-LR", "MRI-CGCM3"]
     models = ["MPI-ESM-MR"]
     #models = ["MIROC5", "NorESM1-M"]

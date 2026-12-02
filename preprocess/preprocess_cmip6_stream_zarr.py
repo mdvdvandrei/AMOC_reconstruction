@@ -10,6 +10,8 @@ Stream-oriented CMIP6 pre-processor.
         Ekman   → ekman & y_no_ekman + LPFs
   • Works for monthly OR annual means.
 """
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 import os, glob, warnings
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -33,14 +35,14 @@ logging.basicConfig(
 
 warnings.filterwarnings("ignore")
 
-# ───────────────────────── CONSTANTS ─────────────────────────
+# ------------------------- CONSTANTS -------------------------
 R_EARTH   = 6_371_000.0
 RHO       = 1_025.0
 OMEGA     = 7.2921e-5
 WEIGHTS   = Path("regrid_weights"); WEIGHTS.mkdir(exist_ok=True)
 CHUNKS    = {"time": 240}            # applied per-variable
 
-# ──────────────────── GENERIC HELPERS ───────────────────────
+# -------------------- GENERIC HELPERS -----------------------
 def member_from_path(p: str) -> str:
     for t in Path(p).parts:
         if t.startswith("r") and "i" in t and "p" in t and "f" in t:
@@ -77,7 +79,7 @@ def lowpass(data, cutoff, order=5, fs=1.0, pad=4):
     return np.nan_to_num(out)
 
 
-# ──────────────────── DRIFT CORRECTION HELPERS ───────────────────────
+# -------------------- DRIFT CORRECTION HELPERS -----------------------
 def fit_linear_trend(da: xr.DataArray) -> Tuple[xr.DataArray, xr.DataArray, int]:
     """
     Fit a linear trend along the time dimension for each spatial point.
@@ -280,13 +282,13 @@ def subtract_drift_from_data(da: xr.DataArray, slope: xr.DataArray,
 def compute_ekman_transport(tau_x: xr.DataArray) -> xr.DataArray:
     lat = tau_x["lat"] if "lat" in tau_x.coords else tau_x["latitude"]
     f   = 2 * OMEGA * np.sin(np.deg2rad(lat))
-    return (-tau_x / (RHO * f)).rename("U_ek")    # m² s‑1
+    return (-tau_x / (RHO * f)).rename("U_ek")    # m² s-1
 
 
 def zonal_vol_transport_profile(ekman: xr.DataArray) -> xr.DataArray:
     """
     Integrate a surface Ekman transport field zonally to obtain a
-    latitude‑profile volume transport (Sverdrups).
+    latitude-profile volume transport (Sverdrups).
 
     Parameters
     ----------
@@ -296,13 +298,13 @@ def zonal_vol_transport_profile(ekman: xr.DataArray) -> xr.DataArray:
     Returns
     -------
     Sv : DataArray
-        Zonal‑integrated transport (10⁶ m³ s⁻¹), dims = (time, lat)
+        Zonal-integrated transport (10⁶ m³ s⁻¹), dims = (time, lat)
     """
     lat_dim, lon_dim = ekman.dims[-2], ekman.dims[-1]
     nlat, nlon       = ekman.sizes[lat_dim], ekman.sizes[lon_dim]
 
     # ------------------------------------------------------------------
-    # 1.  Build 2‑D longitude array (same shape as data)
+    # 1.  Build 2-D longitude array (same shape as data)
     # ------------------------------------------------------------------
 
     #print(ekman[lon_dim].values)
@@ -314,7 +316,7 @@ def zonal_vol_transport_profile(ekman: xr.DataArray) -> xr.DataArray:
         lon_vec = ekman[lon_dim].values[:nlon]       # enforce length = nlon
         lon_2d  = np.tile(lon_vec, (nlat, 1))        # (lat, lon)
 
-    else:                                            # curvilinear 2‑D
+    else:                                            # curvilinear 2-D
         lon_2d  = ekman[lon_dim].values[:nlat, :nlon]
 
 
@@ -325,7 +327,7 @@ def zonal_vol_transport_profile(ekman: xr.DataArray) -> xr.DataArray:
 
 
     # ------------------------------------------------------------------
-    # 2.  Build 2‑D latitude array (same shape)
+    # 2.  Build 2-D latitude array (same shape)
     # ------------------------------------------------------------------
     if ekman[lat_dim].ndim == 1:
         lat_vec = ekman[lat_dim].values[:nlat]       # length = nlat
@@ -359,7 +361,7 @@ def zonal_vol_transport_profile(ekman: xr.DataArray) -> xr.DataArray:
 
     Sv = (vol / 1e6).rename("Sv_ek")                             # Sverdrups
 
-    # if latitude was 2‑D, collapse to 1‑D after integration
+    # if latitude was 2-D, collapse to 1-D after integration
     if ekman[lat_dim].ndim == 2:
         lat_1d = ekman[lat_dim].values[:nlat, :nlon].mean(axis=1)
         Sv = Sv.assign_coords({lat_dim: lat_1d})
@@ -374,22 +376,22 @@ def build_ekman_terms(
     rho0=RHO,
 ):
     """
-    Returns ekman_3d  (kg s‑1, broadcast to y_da)  and  y_no_ekman
+    Returns ekman_3d  (kg s-1, broadcast to y_da)  and  y_no_ekman
     """
 
-    # -------- a) collapse 2‑D lat to 1‑D if needed ----------------------
+    # -------- a) collapse 2-D lat to 1-D if needed ----------------------
     if tauu_da["lat"].ndim == 2:
         tauu_da = tauu_da.assign_coords(lat=tauu_da["lat"].isel(lon=0, drop=True), lon=tauu_da["lon"].isel(lat=0, drop=True))
 
-    # -------- b) per‑cell Ekman velocity (m² s‑1) -----------------------
-    U_ek = compute_ekman_transport(tauu_da)            # m² s‑1
+    # -------- b) per-cell Ekman velocity (m² s-1) -----------------------
+    U_ek = compute_ekman_transport(tauu_da)            # m² s-1
 
-    # -------- c) zonal integral → volume transport (m³ s‑1) ------------
-    Sv_da = zonal_vol_transport_profile(U_ek)          # Sverdrups (10⁶ m³ s‑1)
-    vol_da = (Sv_da * 1e6).rename("vol_ek")            # m³ s‑1
+    # -------- c) zonal integral → volume transport (m³ s-1) ------------
+    Sv_da = zonal_vol_transport_profile(U_ek)          # Sverdrups (10⁶ m³ s-1)
+    vol_da = (Sv_da * 1e6).rename("vol_ek")            # m³ s-1
 
-    # -------- d) mass transport (kg s‑1) -------------------------------
-    mass_da = (vol_da * rho0).rename("ekman_mass")     # kg s‑1
+    # -------- d) mass transport (kg s-1) -------------------------------
+    mass_da = (vol_da * rho0).rename("ekman_mass")     # kg s-1
 
     # -------- e) interpolate to y_da latitude grid ---------------------
     y_lat_dim = [d for d in y_da.dims if "lat" in d][0]   # 'rlat'
@@ -458,7 +460,7 @@ def rechunk_except(da: xr.DataArray,
     return da.chunk(desired)
 
 
-# ─────────────── PER-MEMBER PROCESSORS ────────────────
+# --------------- PER-MEMBER PROCESSORS ----------------
 def process_x_member(var:str, nc_files:List[str], tgt_grid,
                      monthly:bool, lpf:Dict[str,float]) -> Dict[str,xr.DataArray]:
     """Return dict {subname: DataArray} for a single member."""
@@ -501,7 +503,7 @@ def process_x_member(var:str, nc_files:List[str], tgt_grid,
         ).rename(f"minus_basin_mean_raw")
         result[minus_da.name] = minus_da
 
-    # low‑pass every field in result → add new entries
+    # low-pass every field in result → add new entries
 
     for base_name, base_da in list(result.items()):
         for lpf_key, cutoff in lpf.items():
@@ -588,7 +590,7 @@ def process_y_member(model:str, yvar:str, files:List[str],
 
 
 
-# ───────────────────── STREAM PRE-PROCESS ──────────────────────
+# --------------------- STREAM PRE-PROCESS ----------------------
 def stream_preprocess(
     base_dir: str,
     models: list[str],
@@ -682,10 +684,10 @@ def stream_preprocess(
                     continue   # go on with next member
 
         zarr.consolidate_metadata(root.store)
-        print("✓ done", root.store.path)
+        print("done", root.store.path)
 
 
-# ─────────────── piControl member processing ────────────────
+# --------------- piControl member processing ----------------
 def process_picontrol_member(
     mem_dir: Path,
     mem_id: str,
@@ -909,7 +911,7 @@ def process_picontrol_member(
     return trends
 
 
-# ─────────────── isolate per-member logic here ────────────────
+# --------------- isolate per-member logic here ----------------
 def process_one_member(
     mem_dir: Path,
     mem_id: str,
@@ -1164,9 +1166,9 @@ def process_one_member(
         traceback.print_exc()
 
 
-# ───────────────────────── ENTRYPOINT ────────────────────────
+# ------------------------- ENTRYPOINT ------------------------
 if __name__=="__main__":
-    base = "/home/am334/link_am334/praki/cmip6_data"
+    base = f"{_DATA_ROOT}/praki/cmip6_data"
     models=["CESM2"]
     scens =["historical", "ssp126", "ssp245", "ssp585", "piControl"]
     xvars =[ "tos", "zos", "tauu"]

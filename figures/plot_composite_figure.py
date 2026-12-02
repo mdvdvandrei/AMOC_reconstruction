@@ -9,6 +9,8 @@ Composite 4-panel publication figure.
 All data are read from artifact parquet files and the SST CSV.
 """
 
+import os as _os
+_DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
 import sys
 from pathlib import Path
 
@@ -23,9 +25,9 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 from amoc.model_selection import CMIP6_MODELS
 
-# ── Paths & config ───────────────────────────────────────────────────────────
+# -- Paths & config -----------------------------------------------------------
 ARTIF_ROOT = Path("artifacts")
-SST_CSV    = Path("/home/am334/link_am334/data/"
+SST_CSV    = Path(f"{_DATA_ROOT}/data/"
                   "sst_amoc_fingerprint_spg_minus_global_DJFMAM.csv")
 SCENARIO   = "historical"
 
@@ -68,7 +70,7 @@ C_NN_SSH    = "#D55E00"
 METHOD_NAMES  = ["SST index", "DL (SST)", "DL (SSH)"]
 METHOD_COLORS = [C_SST_INDEX, C_NN_SST, C_NN_SSH]
 
-# ── Hardcoded R² values for panel c ──────────────────────────────────────────
+# -- Hardcoded R² values for panel c ------------------------------------------
 R2_MEAN = {
     "2 yrs":  {"SST index": 0.018,  "DL (SST)": 0.3388, "DL (SSH)": 0.5761},
     "10 yrs": {"SST index": -0.031, "DL (SST)": 0.48,   "DL (SSH)": 0.72},
@@ -78,7 +80,7 @@ R2_STD = {
     "10 yrs": {"SST index": 0.351, "DL (SST)": 0.23, "DL (SSH)": 0.19},
 }
 
-# ── Matplotlib style (larger fonts for slides / readability) ────────────────
+# -- Matplotlib style (larger fonts for slides / readability) ----------------
 _FS = 16  # base font size
 mpl.rcParams.update({
     "figure.dpi":       140,
@@ -98,7 +100,7 @@ _PANEL_LABEL_FS = 20  # a, b, c, d
 _LEGEND_FS = _FS - 1
 
 
-# ── Helper I/O ───────────────────────────────────────────────────────────────
+# -- Helper I/O ---------------------------------------------------------------
 def _load(directory: Path, name: str) -> pd.DataFrame:
     for ext in (".parquet", ".csv"):
         p = directory / (name + ext)
@@ -107,7 +109,7 @@ def _load(directory: Path, name: str) -> pd.DataFrame:
     raise FileNotFoundError(f"{name}.(parquet|csv) not in {directory}")
 
 
-# ── SST → AMOC reconstruction ───────────────────────────────────────────────
+# -- SST → AMOC reconstruction -----------------------------------------------
 def _sst_to_amoc(years: np.ndarray, sst_vals: np.ndarray):
     yrs = np.asarray(years, int)
     vals = np.asarray(sst_vals, float)
@@ -140,7 +142,7 @@ def _clean(s: pd.Series) -> np.ndarray:
     return s.replace([np.inf, -np.inf], np.nan).dropna().to_numpy()
 
 
-# ── Panel a / b: single-member example ───────────────────────────────────────
+# -- Panel a / b: single-member example ---------------------------------------
 def _plot_example(ax, series_df: pd.DataFrame, sst_df: pd.DataFrame,
                   model: str, member: str, lpf_months: int,
                   panel_label: str):
@@ -188,7 +190,7 @@ def _plot_example(ax, series_df: pd.DataFrame, sst_df: pd.DataFrame,
             fontsize=_PANEL_LABEL_FS, fontweight="bold", va="bottom", ha="right")
 
 
-# ── Panel c: R² bars (hardcoded) ────────────────────────────────────────────
+# -- Panel c: R² bars (hardcoded) --------------------------------------------
 def _plot_r2_bars(ax):
     lpf_labels = ["2 yrs", "10 yrs"]
     bar_width = 0.22
@@ -214,7 +216,7 @@ def _plot_r2_bars(ax):
             fontsize=_PANEL_LABEL_FS, fontweight="bold", va="bottom", ha="right")
 
 
-# ── Panel d: violin ─────────────────────────────────────────────────────────
+# -- Panel d: violin ---------------------------------------------------------
 def _plot_violin(ax, trends_df: pd.DataFrame):
     tw_start, tw_end = TREND_WINDOW
     sub = trends_df[(trends_df["trend_start"] == tw_start)
@@ -263,7 +265,7 @@ def _plot_violin(ax, trends_df: pd.DataFrame):
             fontsize=_PANEL_LABEL_FS, fontweight="bold", va="bottom", ha="right")
 
 
-# ── Compose figure ───────────────────────────────────────────────────────────
+# -- Compose figure -----------------------------------------------------------
 def main():
     sst_df = pd.read_csv(SST_CSV)
 

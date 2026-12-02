@@ -37,7 +37,7 @@ from amoc.models import ResidualCNNHetBaseline
 
 torch.set_default_dtype(torch.float32)
 
-# ───────────────────────────── Misc utils ─────────────────────────────
+# ----------------------------- Misc utils -----------------------------
 
 def seed_everything(seed: int | None):
     if seed is None: return
@@ -65,7 +65,7 @@ def gaussian_crps(mu, sigma, y, eps=1e-8):
     phi = (1.0/np.sqrt(2.0*np.pi))*np.exp(-0.5*z*z)
     return float(np.mean(sigma*( z*(2.0*Phi-1.0) + 2.0*phi - 1.0/np.sqrt(np.pi) )))
 
-# ─────────────────────── Coords wrapper (real lat/lon) ───────────────────────
+# ----------------------- Coords wrapper (real lat/lon) -----------------------
 
 def make_coord_tensor_from_arrays(lat_vals, W, lon_vals=None, use_sin_cos=True):
     """
@@ -117,7 +117,7 @@ class WithCoordsFromArrays(torch.utils.data.Dataset):
         x = torch.cat([x, self.coord], dim=0)
         return (x, y, *item[2:])
 
-# ───────────────────── ConvNeXt + LN + Anti-alias ─────────────────────
+# --------------------- ConvNeXt + LN + Anti-alias ---------------------
 
 import torch
 import torch.nn as nn
@@ -164,7 +164,7 @@ class StatPool2d(nn.Module):
 
 
 
-# ───────────────────── Losses & Metrics ─────────────────────
+# --------------------- Losses & Metrics ---------------------
 
 def get_mu_loss(name="huber", beta=0.5):
     name = str(name).lower()
@@ -213,7 +213,7 @@ def eval_epoch_joint(model, loader, device, eps=1e-6):
     crps = gaussian_crps(mu, sigma, y)
     return {"val_nll": run/len(y), "rmse": rmse, "mae": mae, "r2": r2, "corr": corr, "crps": crps}
 
-# ───────────────────── Optim helpers ─────────────────────
+# --------------------- Optim helpers ---------------------
 
 def set_requires_grad(m, flag: bool):
     if m is None: return
@@ -232,7 +232,7 @@ def build_param_groups(model, wd=1e-4):
     if nodecay: groups.append({"params": nodecay, "weight_decay": 0.0})
     return groups
 
-# ───────────────────── Train loops ─────────────────────
+# --------------------- Train loops ---------------------
 
 def train_epoch_mu_only(model, loader, opt, device, mu_loss_fn):
     model.train(); run=0.0
@@ -261,7 +261,7 @@ def train_epoch_joint_nll(model, loader, opt, device, var_lambda=1e-3, eps=1e-6)
         run += loss.item()*x.size(0)
     return run/len(loader.dataset)
 
-# ───────────────────── Build model ─────────────────────
+# --------------------- Build model ---------------------
 
 def build_model(in_ch, out_dim, flat_hw, cfg, device):
     margs = getattr(cfg, "model_args", {})
@@ -285,7 +285,7 @@ def build_model(in_ch, out_dim, flat_hw, cfg, device):
 
     return model
 
-# ───────────────────── Main (Hydra) ─────────────────────
+# --------------------- Main (Hydra) ---------------------
 
 @hydra.main(config_path="../conf", config_name="config_bnn")
 def main(cfg: DictConfig):
@@ -321,7 +321,7 @@ def main(cfg: DictConfig):
         var_groups = [x_vars] if combine_x_vars else [[v] for v in x_vars]
         for var_group in var_groups:
             var_label = "+".join(var_group)
-            # ─── Datasets (raw) ───
+            # --- Datasets (raw) ---
             ds_train_raw = PreprocessedCMIP6Dataset_LE(
                 zarr_dir=base_dir, models=train_models, x_vars=var_group,
                 scenarios=scenarios, target_group=cfg.target_var, output_type=cfg.output_type,
@@ -340,13 +340,13 @@ def main(cfg: DictConfig):
                 print(f"[skip] empty val for {v_model}/{var_label}")
                 continue
 
-            # ─── Shapes ───
+            # --- Shapes ---
             x0, y0 = ds_val_raw[0][:2]
             in_ch_base, H, W = x0.shape
             out_dim = y0.shape[0]
             flat_hw = (H, W)
 
-            # ─── Wrap with coords ───
+            # --- Wrap with coords ---
             if add_coords:
                 if (lat_values is None) or (len(lat_values) == 0):
                     # try dataset attributes; otherwise require config (see error below)
@@ -373,10 +373,10 @@ def main(cfg: DictConfig):
             x0_aug, _ = ds_val[0][:2]
             in_ch = x0_aug.shape[0]
 
-            # ─── Model ───
+            # --- Model ---
             model = build_model(in_ch, out_dim, flat_hw, cfg, device)
 
-            # ─── Loaders ───
+            # --- Loaders ---
 
 
             train_loader = DataLoader(ds_train, batch_size=int(cfg.training.batch_size), shuffle=True,
@@ -407,7 +407,7 @@ def main(cfg: DictConfig):
 
 
             
-            # ─── σ warm-start via train y variance ───
+            # --- σ warm-start via train y variance ---
             train_targets = []
             for batch in train_loader:
                 yb = batch[1].to(torch.float32)
@@ -419,7 +419,7 @@ def main(cfg: DictConfig):
                     last_lin = [m for m in model.log_head if isinstance(m, nn.Linear)][-1]
                     nn.init.zeros_(last_lin.weight); last_lin.bias.copy_(torch.from_numpy(init_logvar))
 
-            # ─── Stage-1: μ-only ───
+            # --- Stage-1: μ-only ---
             set_requires_grad(model.log_head, False)
             if getattr(model, "use_flat_skip", False) and hasattr(model, "skip_log"):
                 set_requires_grad(model.skip_log, False)
@@ -470,7 +470,7 @@ def main(cfg: DictConfig):
 
             
 
-            # ─── Stage-2: joint μ+σ ───
+            # --- Stage-2: joint μ+σ ---
             set_requires_grad(model, True)
             opt_joint = AdamW(build_param_groups(model, wd=wd), lr=lr, betas=(0.9,0.999))
             t0 = int(cfg.training.t0)

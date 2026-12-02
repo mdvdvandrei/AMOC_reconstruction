@@ -4,6 +4,8 @@ Tables for the unified version of the manuscript.
 """
 from __future__ import annotations
 
+import os as _os
+_DATA_ROOT_DAT1 = _os.environ.get("AMOC_DATA_ROOT", "/dat1/am334")
 import os
 import sys
 
@@ -12,7 +14,7 @@ import pandas as pd
 import xarray as xr
 from scipy.stats import norm
 
-ROOT = "/dat1/am334/moc_mmodel"
+ROOT = f"{_DATA_ROOT_DAT1}/moc_mmodel"
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
