@@ -3,7 +3,7 @@
 # =============================================================
 # ConvNeXt (LayerNorm) + anti-alias (Gaussian 3x3 before stem stride 4)
 # Two-stage:
-#   Stage-1: μ-only (Huber/L1/MSE) — σ head frozen
+#   Stage-1: μ-only (Huber/L1/MSE) - σ head frozen
 #   Stage-2: joint μ+σ (Gaussian NLL + λ·⟨(log σ²)²⟩, λ with exponential decay)
 # Cross-val: leave-one-model-out using cfg.val_model
 # Data: PreprocessedCMIP6Dataset_LE
@@ -70,7 +70,7 @@ def gaussian_crps(mu, sigma, y, eps=1e-8):
 def make_coord_tensor_from_arrays(lat_vals, W, lon_vals=None, use_sin_cos=True):
     """
     lat_vals: np.ndarray (H,)
-    lon_vals: np.ndarray (W,) or None — if None, use uniform longitudes on [-180, 180)
+    lon_vals: np.ndarray (W,) or None - if None, use uniform longitudes on [-180, 180)
     W: input width (longitude grid size)
     returns torch.FloatTensor [C_coord, H, W] with C_coord = 3 (lat_norm, sin(lon), cos(lon)) or 2
     """

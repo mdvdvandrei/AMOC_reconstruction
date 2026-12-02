@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """
 Stream-oriented CMIP5 pre-processor with a synthetic scenario:
-  • "historical+rcp85_to2015" = historical (≤2005-12) + rcp85 (2006-01..2015-12).
-  • Processes one member at a time → O(<1 GB) RAM.
-  • Saves under <model>.zarr/<scenario>/<member>/… (scenario includes synthetic one).
+  - "historical+rcp85_to2015" = historical (≤2005-12) + rcp85 (2006-01..2015-12).
+  - Processes one member at a time → O(<1 GB) RAM.
+  - Saves under <model>.zarr/<scenario>/<member>/… (scenario includes synthetic one).
 """
 import os as _os
 _DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
@@ -331,7 +331,7 @@ def stream_preprocess(
             scen_path = base_dir / model / scen
             if not scen_path.is_dir():
                 continue
-            print("•", scen)
+            print("-", scen)
 
             for mem_dir in sorted([d for d in scen_path.iterdir() if d.is_dir()]):
                 mem_id = member_from_path(str(mem_dir))
@@ -351,7 +351,7 @@ def stream_preprocess(
             hist_dir = base_dir / model / "historical"
             rcp_dir  = base_dir / model / "rcp85"
             if hist_dir.is_dir() and rcp_dir.is_dir():
-                print(f"• {SYN_SCEN_NAME}")
+                print(f"- {SYN_SCEN_NAME}")
                 for mem_id in _pair_members(hist_dir, rcp_dir):
                     print("  –", mem_id)
                     try:

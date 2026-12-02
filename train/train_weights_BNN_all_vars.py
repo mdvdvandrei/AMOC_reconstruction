@@ -50,7 +50,7 @@ def _as_list(x):
     if isinstance(x, str): return [s.strip() for s in x.split(",") if s.strip()]
     return [x]
 
-# Gaussian CRPS (репортинг)
+# Gaussian CRPS (for reporting)
 def _erf_np(x):
     s = np.sign(x); x = np.abs(x)
     t = 1.0/(1.0+0.3275911*x)
@@ -91,7 +91,7 @@ def make_coord_tensor_from_arrays(lat_vals, W, lon_vals=None, use_sin_cos=True):
     return coord  # [C_coord, H, W]
 
 class WithCoordsFromArrays(torch.utils.data.Dataset):
-    """Добавляет координатные каналы на основе реальных lat (и опц. lon)."""
+    """Add coordinate channels from the actual lat (and optionally lon)."""
     def __init__(self, base_ds, lat_vals, lon_vals=None, use_sin_cos=True):
         super().__init__()
         self.base = base_ds
@@ -165,7 +165,7 @@ def set_requires_grad(module, flag: bool):
     for p in module.parameters(): p.requires_grad = flag
 
 def build_param_groups(model, wd=1e-4):
-    """WD=0 для норм и bias; WD=wd для остального."""
+    """No weight decay for norms and biases, weight decay wd for everything else."""
     decay, nodecay = [], []
     for name, p in model.named_parameters():
         if not p.requires_grad: continue
@@ -180,19 +180,19 @@ def build_param_groups(model, wd=1e-4):
 # --------------------- Heads discovery (μ/σ) ---------------------
 
 def get_mu_head(model):
-    # распространённые варианты названий
+    # common naming variants
     for name in ["mu_head", "mean_head", "head_mu"]:
         if hasattr(model, name): return getattr(model, name)
     raise AttributeError("Cannot find μ-head on model (expected one of: mu_head/mean_head/head_mu).")
 
 def get_var_head(model):
-    # поддерживаем и var_head, и log_head (у некоторых реализаций лог-варианса)
+    # support both var_head and log_head (names of the log-variance head differ between implementations)
     for name in ["var_head", "log_head", "sigma_head"]:
         if hasattr(model, name): return getattr(model, name)
     raise AttributeError("Cannot find σ-head on model (expected one of: var_head/log_head/sigma_head).")
 
 def init_var_head_bias_with_logvar(model, logvar_vec: np.ndarray):
-    """Инициализируем bias последнего Linear в σ-голове лог-дисперсией train-таргетов."""
+    """Initialise the bias of the last Linear layer in the sigma head with the log-variance of the training targets."""
     var_head = get_var_head(model)
     last_linear = None
     for m in reversed(list(var_head.modules())):
@@ -239,7 +239,7 @@ def train_epoch_joint_nll(model, loader, opt, device, var_lambda=0.0, eps=1e-6):
 
 def build_model(in_ch, out_dim, flat_hw, cfg, device):
     margs = getattr(cfg, "model_args", {})
-    # Пример с ResidualCNNHetBaseline (как в вашем текущем коде)
+    # ResidualCNNHetBaseline
     model = ResidualCNNHetBaseline(
         in_channels=in_ch,
         out_dim=out_dim,
@@ -248,7 +248,7 @@ def build_model(in_ch, out_dim, flat_hw, cfg, device):
         tanh_scale=float(margs.get("sigma_tanh_scale", 8.0))
     ).to(device)
 
-    # Если хотите ConvNeXtHet — раскомментируйте и закомментируйте блок выше
+    # For ConvNeXtHet, uncomment this block and comment out the one above
     # dims   = tuple(margs.get("dims",   [48,96,192,384]))
     # depths = tuple(margs.get("depths", [3,3,9,3]))
     # model = ConvNeXtHet(
@@ -281,7 +281,7 @@ def main(cfg: DictConfig):
     models_all = _as_list(cfg.models)
     val_models = _as_list(getattr(cfg, "val_model", None)) or _as_list(getattr(cfg, "val_models", None))
     scenarios  = _as_list(cfg.scenarios)
-    x_vars     = _as_list(cfg.x_vars)  # <<< используем весь список разом!
+    x_vars     = _as_list(cfg.x_vars)  # all input variables together
 
     # coords options
     add_coords  = bool(getattr(cfg.data, "add_coords", True))
@@ -294,7 +294,7 @@ def main(cfg: DictConfig):
     for v_model in val_models:
         train_models = [m for m in models_all if m != v_model]
 
-        # --- Datasets (RAW) — ПЕРЕДАЁМ ВСЕ x_vars СПИСКОМ ---
+        # --- Datasets (raw), all x_vars passed as one list ---
         ds_train_raw = PreprocessedCMIP6Dataset_LE(
             zarr_dir=base_dir, models=train_models, x_vars=x_vars,
             scenarios=scenarios, target_group=cfg.target_var, output_type=cfg.output_type,
@@ -341,7 +341,7 @@ def main(cfg: DictConfig):
         else:
             ds_train, ds_val = ds_train_raw, ds_val_raw
 
-        # Обновлённый in_ch с учётом координат
+        # input channels including the coordinate channels
         x0_aug, _ = ds_val[0][:2]
         in_ch = x0_aug.shape[0]
 
@@ -373,12 +373,12 @@ def main(cfg: DictConfig):
                 print(f"[warn] var-head init skipped: {e}")
 
         # --- Stage-1: μ-only ---
-        # Фризим σ-голову (и опциональные skip-ветки для σ, если есть)
+        # freeze the sigma head (and the optional sigma skip branches, if present)
         try:
             set_requires_grad(get_var_head(model), False)
         except Exception as e:
             print(f"[warn] cannot freeze var head: {e}")
-        for name in ["skip_var", "skip_log"]:  # поддержка разных реализаций
+        for name in ["skip_var", "skip_log"]:  # different implementations
             if hasattr(model, name): set_requires_grad(getattr(model, name), False)
 
         mu_loss_fn = get_mu_loss(str(getattr(cfg.mu, "loss", "huber")).lower(),
@@ -420,7 +420,7 @@ def main(cfg: DictConfig):
             print(f"[Stage-1] loaded best μ → {best_mu_path}")
 
         # --- Stage-2: joint μ+σ ---
-        set_requires_grad(model, True)  # разморозить всё
+        set_requires_grad(model, True)  # unfreeze everything
         opt_joint = AdamW(build_param_groups(model, wd=wd), lr=lr, betas=(0.9,0.999))
         t0 = int(cfg.training.t0)
         sched_joint = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(opt_joint, T_0=t0, T_mult=2)
@@ -459,7 +459,7 @@ def main(cfg: DictConfig):
                     print(f"[joint] early stop (patience={patience})")
                     break
 
-        # финальная оценка
+        # final evaluation
         final = eval_epoch_joint(model, val_loader, device)
         fold_summary = {
             "val_model": v_model,
@@ -475,7 +475,7 @@ def main(cfg: DictConfig):
             json.dump(fold_summary, f, indent=2)
         print(f"[summary] {fold_summary}")
 
-    # CSV по всем фолдам
+    # CSV over all folds
     csv_out = os.path.join(get_original_cwd(), f"results_allvars_twostage_{cfg.save_name}.csv")
     pd.DataFrame(results).to_csv(csv_out, index=False)
     print(f"[done] wrote {csv_out}")

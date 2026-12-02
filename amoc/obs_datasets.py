@@ -148,7 +148,6 @@ def compute_slope_ci(y, alpha=0.05):
     return slope, intercept, lower, upper
 
 
-# Updated main analysis code (replace the relevant section):
 def analyze_trends_with_uncertainty(times, mu, sigma, start_date, end_date):
     """
     Analyze trends with uncertainty using WLS.

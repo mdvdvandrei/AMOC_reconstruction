@@ -2,11 +2,11 @@
 # -*- coding: utf-8 -*-
 #
 #  Pre-process CMIP6 data:
-#     • regrid + coastal mask
-#     • low-pass filters
-#     • Ekman (mass) transport  +  y_no_ekman
-#     • global-mean-removed zos / pbo / tos
-#     • statistics for piControl
+#     - regrid + coastal mask
+#     - low-pass filters
+#     - Ekman (mass) transport  +  y_no_ekman
+#     - global-mean-removed zos / pbo / tos
+#     - statistics for piControl
 #
 #  Andrey Medvedev · May 2025
 # ----------------------------------------------------------------------

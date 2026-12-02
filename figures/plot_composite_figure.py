@@ -1,8 +1,8 @@
 """
 Composite 4-panel publication figure.
 
-  a) Single-member AMOC reconstruction example — MPI-ESM1-2-HR (LPF 2 yr)
-  b) Single-member AMOC reconstruction example — MRI-ESM2-0   (LPF 10 yr)
+  a) Single-member AMOC reconstruction example - MPI-ESM1-2-HR (LPF 2 yr)
+  b) Single-member AMOC reconstruction example - MRI-ESM2-0   (LPF 10 yr)
   c) R² skill grouped by low-pass filter
   d) Trend reconstruction accuracy (violin, 1855–2014)
 
@@ -288,7 +288,7 @@ def main():
                   ex["model"], ex["member"],
                   RUNS[ex["run"]]["months"], "b")
 
-    # shared legend for a & b — centered above top row (between panels a and b)
+    # shared legend for a & b - centered above top row (between panels a and b)
     from matplotlib.lines import Line2D
     legend_handles = [
         Line2D([0], [0], color=C_TRUTH,     lw=1.8, label="Truth"),

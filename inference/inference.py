@@ -711,7 +711,7 @@ def plot_reconstruction(mu, sig, tgt, out_dir: Path, model_name: str, var: str,
             ax.plot(sx[mask], amoc_hat[mask], '--', lw=1.6, color='k', label="AMOĈ′ from SST′")
 
     annotate_r2(ax, r2_nn, r2_sst, fontsize=10)
-    ax.set_title(f"{model_name} — {var}")
+    ax.set_title(f"{model_name} - {var}")
     ax.set_xlabel("Sample Index"); ax.set_ylabel("Sv")
     ax.grid(True, alpha=0.3); ax.legend(loc="upper left")
     file = out_dir / "reconstruction.png"
@@ -752,7 +752,7 @@ def plot_memberwise(mu, sig, tgt, member_ids, out_dir: Path, var: str, scenario:
         r2_sst = r2_sst_against_true(yy, tgt[idx], s_year_m, s_val_m)
         annotate_r2(ax, r2_nn, r2_sst, fontsize=9)
 
-        ax.set_title(f"{model_name} — member {m}")
+        ax.set_title(f"{model_name} - member {m}")
         ax.grid(True, alpha=0.3)
         if i == 0:
             ax.legend(loc='upper left')
@@ -761,7 +761,7 @@ def plot_memberwise(mu, sig, tgt, member_ids, out_dir: Path, var: str, scenario:
     for ax in axes[len(uniq):]:
         ax.axis('off')
 
-    fig.suptitle(f"Member-wise — {var} — {model_name}/{scenario}", fontsize=16)
+    fig.suptitle(f"Member-wise - {var} - {model_name}/{scenario}", fontsize=16)
     fig.text(0.5, 0.04, 'Year', ha='center')
     fig.text(0.06, 0.5, 'Sv', va='center', rotation='vertical')
     fig.tight_layout(rect=[0.06, 0.06, 1, 0.95])
@@ -813,7 +813,7 @@ def plot_member_individual(mu, sig, tgt, member_ids, out_dir: Path, var: str, sc
         r2_sst = np.inf #r2_sst_against_true(years_m, tgt[idx], s_year_m, s_val_m)
         annotate_r2(ax, r2_nn, r2_sst, fontsize=10)
 
-        ax.set_title(f"{model_name}/{scenario} — {var} — member {m}")
+        ax.set_title(f"{model_name}/{scenario} - {var} - member {m}")
         ax.set_xlabel("Year"); ax.set_ylabel("Sv")
         #ax.grid(False, alpha=0.3); #ax.legend(loc="upper left")
 
@@ -1245,10 +1245,10 @@ def evaluate_cesm2_test_across_folds(val_models: list[str],
                     plt.tight_layout(); plt.savefig(out_path, dpi=150); plt.close()
 
             _plot_hist_local(model_slopes_sst, model_slopes_nn, model_slopes_sim,
-                             title=f"Linear trends — {model_label}",
+                             title=f"Linear trends - {model_label}",
                              out_path=model_out_dir / f"trend_hist_{model_label}.png", bins=20)
             _plot_violin_local(model_slopes_sst, model_slopes_nn, model_slopes_sim,
-                               title=f"Trend errors — {model_label}",
+                               title=f"Trend errors - {model_label}",
                                out_path=model_out_dir / f"trend_violin_{model_label}.png")
         
 
@@ -1271,7 +1271,7 @@ def evaluate_cesm2_test_across_folds(val_models: list[str],
         r2_tr = plot_trend_scatter(
             sim_tr, nn_tr,
             out_path=model_out_dir / f"trend_scatter_true_vs_nn_{model_name}_{v}.png",
-            title=f"True vs NN Trend — {model_name} — {v}"
+            title=f"True vs NN Trend - {model_name} - {v}"
         )
         row[f"r2_trend_{v}"] = float(r2_tr)
 
@@ -1338,7 +1338,7 @@ def evaluate_cesm2_test_across_folds(val_models: list[str],
                     tgt_years = ser[v]["years"]; tgt_vals = ser[v]["tgt"]; break
 
             if tgt_years is None or tgt_vals is None or tgt_vals.size == 0:
-                ax.set_title(f"CESM2 member {mem} — (no data)"); ax.axis('off'); continue
+                ax.set_title(f"CESM2 member {mem} - (no data)"); ax.axis('off'); continue
 
             # Plot Truth
             ax.plot(tgt_years, tgt_vals, color="k", lw=2, label="Truth")
@@ -1360,7 +1360,7 @@ def evaluate_cesm2_test_across_folds(val_models: list[str],
                         transform=ax.transAxes, va='top', ha='left',
                         fontsize=10, bbox=dict(facecolor='white', alpha=0.75, edgecolor='none'))
 
-            ax.set_title(f"CESM2 — member {mem}", fontsize=12)
+            ax.set_title(f"CESM2 - member {mem}", fontsize=12)
             ax.set_xlabel("Year"); ax.set_ylabel("Sv")
             ax.grid(True, alpha=0.25)
 
@@ -1382,7 +1382,7 @@ def evaluate_cesm2_test_across_folds(val_models: list[str],
 
 
 
-        fig.suptitle("CESM2 Test — NN Reconstructions by Member (Truth vs NN μ ±2σ)", fontsize=14, y=0.995)
+        fig.suptitle("CESM2 Test - NN Reconstructions by Member (Truth vs NN μ ±2σ)", fontsize=14, y=0.995)
 
         plt.tight_layout()
         fig.subplots_adjust(right=0.82)  # keep space for legend after tight_layout
@@ -1446,7 +1446,7 @@ def evaluate_cesm2_test_across_folds(val_models: list[str],
             #            transform=ax.transAxes, va='top', ha='left',
             #            fontsize=10, bbox=dict(facecolor='white', alpha=0.75, edgecolor='none'))
 
-            ax.set_title(f"CESM2 — member {mem}", fontsize=12)
+            ax.set_title(f"CESM2 - member {mem}", fontsize=12)
             ax.set_xlabel("Year"); ax.set_ylabel("Sv")
             #ax.grid(True, alpha=0.25)
 
@@ -2021,10 +2021,10 @@ def main():
                 plt.tight_layout(); plt.savefig(out_path, dpi=150); plt.close()
 
         _plot_hist(model_slopes_sst, model_slopes_nn, model_slopes_sim,
-                   title=f"Linear trends — {model_name}",
+                   title=f"Linear trends - {model_name}",
                    out_path=model_out_dir / f"trend_hist_{model_name}.png", bins=20)
         _plot_violin(model_slopes_sst, model_slopes_nn, model_slopes_sim,
-                     title=f"Trend errors — {model_name}",
+                     title=f"Trend errors - {model_name}",
                      out_path=model_out_dir / f"trend_violin_{model_name}.png")
 
                      # --- PIT histogram per climate model (aggregate over all vars for this model) ---
@@ -2100,14 +2100,14 @@ def main():
         # Make the two plots for this model (across variables)
         _plot_violin_by_var(
             per_var_slopes,
-            title=f"Trend errors by input variable — {model_name}",
+            title=f"Trend errors by input variable - {model_name}",
             out_path=model_out_dir / f"trend_violin_by_var_{model_name}_.png"
         )
         _plot_coverage_by_var(
             per_var_cov_curves,
             all_models_cov_nominals,
             out_path=model_out_dir / f"coverage_scatter_by_var_{model_name}_.png",
-            title=f"Coverage vs Nominal (by variable) — {model_name}"
+            title=f"Coverage vs Nominal (by variable) - {model_name}"
         )
 
 
@@ -2127,7 +2127,7 @@ def main():
             r2_tr = plot_trend_scatter(
                 sim_tr, nn_tr,
                 out_path=model_out_dir / f"trend_scatter_true_vs_nn_{model_name}_{v}.png",
-                title=f"True vs NN Trend — {model_name} — {v}"
+                title=f"True vs NN Trend - {model_name} - {v}"
             )
             row[f"r2_trend_{v}"] = float(r2_tr)
 
@@ -2235,7 +2235,7 @@ def main():
             plot_coverage_scatter(
                 all_models_cov_nominals, [cov_curve], [model_name],
                 out_path=model_out_dir / f"coverage_scatter_{model_name}.png",
-                title=f"Coverage vs Nominal — {model_name}"
+                title=f"Coverage vs Nominal - {model_name}"
             )
             # stash for ALL-MODELS
             all_models_cover_curves.append(cov_curve)
@@ -2254,7 +2254,7 @@ def main():
             plot_pit_hist_from_mu_sig(
                 mu_cat, sig_cat, tgt_cat,
                 out_path=model_out_dir / f"pit_hist_{model_name}.png",
-                title=f"PIT histogram — {model_name}"
+                title=f"PIT histogram - {model_name}"
             )
 
             # Persist PIT values for later re-binning
@@ -2289,7 +2289,7 @@ def main():
         plt.hist(vn, bins=bins, alpha=0.5, density=True, label="NN μ (Stage-1)", range=rng)
         plt.hist(vi, bins=bins, alpha=0.5, density=True, label="Simulated",  range=rng)
         plt.xlabel("Linear trend [Sv/century]"); plt.ylabel("Density")
-        plt.title("Linear trends — ALL MODELS"); plt.grid(True, alpha=0.3)
+        plt.title("Linear trends - ALL MODELS"); plt.grid(True, alpha=0.3)
         plt.legend(loc="upper right"); plt.tight_layout(); plt.savefig(out_path, dpi=150); plt.close()
 
     def _plot_all_violin(sst, nn, sim, out_path):
@@ -2309,14 +2309,14 @@ def main():
             sns.violinplot(x="Source", y="Error", data=df, inner="box", cut=0)
             plt.axhline(0, ls="--", c="k", lw=1)
             plt.ylabel("Trend error vs Simulated [Sv/century]")
-            plt.title("Trend errors — ALL MODELS")
+            plt.title("Trend errors - ALL MODELS")
             plt.tight_layout(); plt.savefig(out_path, dpi=150); plt.close()
         else:
             plt.figure(figsize=(7,6))
             plt.boxplot([e_sst, e_nn], labels=["SST−Sim", "NN−Sim"], showmeans=True)
             plt.axhline(0, ls="--", c="k", lw=1)
             plt.ylabel("Trend error vs Simulated [Sv/century]")
-            plt.title("Trend errors — ALL MODELS (boxplot fallback)")
+            plt.title("Trend errors - ALL MODELS (boxplot fallback)")
             plt.tight_layout(); plt.savefig(out_path, dpi=150); plt.close()
 
     _plot_all_hist(all_slopes_sst, all_slopes_nn, all_slopes_sim,
@@ -2398,13 +2398,13 @@ def main():
     # --- Render the two ALL-MODELS plots by variable ---
     _plot_all_violin_by_var(
         all_per_var_slopes,
-        title="Trend errors by input variable — ALL MODELS",
+        title="Trend errors by input variable - ALL MODELS",
         out_path=all_out_dir / "trend_violin_by_var_ALL_MODELS_.png"
     )
     _plot_all_coverage_by_var(
         all_per_var_cov_curves, all_per_var_cov_counts, all_models_cov_nominals,
         out_path=all_out_dir / "coverage_scatter_by_var_ALL_MODELS_.png",
-        title="Coverage vs Nominal (by variable) — ALL MODELS"
+        title="Coverage vs Nominal (by variable) - ALL MODELS"
     )
 
 
@@ -2417,7 +2417,7 @@ def main():
             all_models_cover_curves,
             all_models_labels,
             out_path=all_out_dir / "coverage_scatter_ALL_MODELS.png",
-            title="Coverage vs Nominal — ALL MODELS"
+            title="Coverage vs Nominal - ALL MODELS"
         )
 
         # Mean across models (with bootstrap CI and sample-count weighting)
@@ -2425,7 +2425,7 @@ def main():
         plot_coverage_mean(
             all_models_cov_nominals, C,
             out_path=all_out_dir / "coverage_scatter_ALL_MODELS_MEAN.png",
-            title="Coverage vs Nominal — MEAN across models",
+            title="Coverage vs Nominal - MEAN across models",
             weights=np.array(all_models_counts, float),   # or None for unweighted
             ci_method="bootstrap", n_boot=2000, seed=0
         )
@@ -2443,7 +2443,7 @@ def main():
         plot_scatter_pred_vs_sim(
             mu_c, sg_c, tg_c,
             out_path=all_out_dir / f"scatter_pred_vs_sim_ALL_FOLDS_{v}.png",
-            title=f"Predicted vs Simulated (±2σ) — ALL FOLDS — {v}"
+            title=f"Predicted vs Simulated (±2σ) - ALL FOLDS - {v}"
         )
     # ALL_VARS
     if len(scatter_all["mu"]) > 0:
@@ -2453,7 +2453,7 @@ def main():
         plot_scatter_pred_vs_sim(
             mu_c, sg_c, tg_c,
             out_path=all_out_dir / "scatter_pred_vs_sim_ALL_FOLDS_ALL_VARS.png",
-            title="Predicted vs Simulated (±2σ) — ALL FOLDS — ALL VARS"
+            title="Predicted vs Simulated (±2σ) - ALL FOLDS - ALL VARS"
         )
 
 
@@ -2466,7 +2466,7 @@ def main():
         plot_pit_hist_from_mu_sig(
             mu_c, sg_c, tg_c,
             out_path=all_out_dir / "pit_hist_ALL_MODELS.png",
-            title="PIT histogram — ALL MODELS"
+            title="PIT histogram - ALL MODELS"
         )
         # --- Categories ---
         categories = ["SST index"] + [f"NN μ ({v})" for v in x_vars]
@@ -2598,7 +2598,7 @@ def main():
                     tgt_years = ser[v]["years"]; tgt_vals = ser[v]["tgt"]; break
 
             if tgt_years is None or tgt_vals is None or tgt_vals.size == 0:
-                ax.set_title(f"{model_name} — (no first-member data)"); ax.axis('off'); continue
+                ax.set_title(f"{model_name} - (no first-member data)"); ax.axis('off'); continue
 
             # Plot Truth
             ax.plot(tgt_years, tgt_vals, color="k", lw=2, label="Truth")
@@ -2655,7 +2655,7 @@ def main():
 
 
 
-        fig.suptitle("NN Reconstructions — First Member per Model (Truth vs NN μ by variable)", fontsize=14, y=0.995)
+        fig.suptitle("NN Reconstructions - First Member per Model (Truth vs NN μ by variable)", fontsize=14, y=0.995)
 
         plt.tight_layout(rect=[0.02, 0.02, 0.86, 0.96])  # leave space on the right for legend
         out_path = all_out_dir / "first_members_multi_panel.png"
@@ -2677,7 +2677,7 @@ def main():
         _ = plot_trend_scatter(
             sim_tr, nn_tr,
             out_path=all_out_dir / f"trend_scatter_true_vs_nn_ALL_MODELS_{v}.png",
-            title=f"True vs NN Trend — ALL MODELS — {v}"
+            title=f"True vs NN Trend - ALL MODELS - {v}"
         )
 
     # --- CESM2 TEST: mean over folds; same plots/metrics ---

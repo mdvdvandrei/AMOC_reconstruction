@@ -2,13 +2,13 @@
 # -*- coding: utf-8 -*-
 """
 Stream-oriented CMIP6 pre-processor.
-  • Processes *one member at a time* → O(<1 GB) RAM.
-  • Immediately stores results in     <model>.zarr/<scenario>/<member>/…
-  • Steps (per member):
+  - Processes *one member at a time* → O(<1 GB) RAM.
+  - Immediately stores results in     <model>.zarr/<scenario>/<member>/…
+  - Steps (per member):
         X-vars  → regrid, basin-mean removal, LPFs, dtauu/dy
         Y-var   → slice, interp, LPFs
         Ekman   → ekman & y_no_ekman + LPFs
-  • Works for monthly OR annual means.
+  - Works for monthly OR annual means.
 """
 import os as _os
 _DATA_ROOT = _os.environ.get("AMOC_DATA_ROOT", "/home/am334/link_am334")
@@ -614,7 +614,7 @@ def stream_preprocess(
             scen = "piControl"
             scen_path = Path(base_dir) / model / scen
             if scen_path.is_dir():
-                print("• piControl (extracting drift trends)")
+                print("- piControl (extracting drift trends)")
 
                 for mem_dir in sorted([d for d in scen_path.iterdir() if d.is_dir()]):
                     mem_id = member_from_path(str(mem_dir))
@@ -639,7 +639,7 @@ def stream_preprocess(
             scen_path = Path(base_dir) / model / scen
             if not scen_path.is_dir():
                 continue
-            print("•", scen)
+            print("-", scen)
 
             for mem_dir in sorted([d for d in scen_path.iterdir() if d.is_dir()]):
                 mem_id = member_from_path(str(mem_dir))

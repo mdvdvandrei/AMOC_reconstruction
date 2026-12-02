@@ -7,7 +7,7 @@ CMIP5 TEST inference with SST-based AMOC reconstruction:
  - Full-period trends (Sv/century) for Pred, Recon, True
  - Per-fold trend CSVs + combined-across-folds aggregations (mean, 95% CI)
  - Optional violin/hist of trend errors per variable
- - Combined member plots (all vars overlaid) — FIXED
+ - Combined member plots (all vars overlaid) - FIXED
 
 Outputs:
   examples_of_reconstructions/<DATE>/test_model(<MODEL>)/<VAR>/
@@ -322,7 +322,7 @@ def plot_reconstruction(mu, sig, tgt, out_dir: Path, model_name: str, var: str,
         if yy.size:
             ax.plot(yy, a_tr, '--', lw=1.6, color='k', label="AMOĈ from SST′")
     annotate_r2(ax, r2_nn, r2_sst, fontsize=10)
-    ax.set_title(f"{model_name} — {var}")
+    ax.set_title(f"{model_name} - {var}")
     ax.set_xlabel("Year"); ax.set_ylabel("Sv")
     ax.grid(True, alpha=0.3); ax.legend(loc="upper left")
     file = out_dir / "reconstruction.png"
@@ -375,14 +375,14 @@ def violin_trend_errors_per_var(model_label: str, var: str,
         sns.violinplot(x="Source", y="Error", data=df, inner="box", cut=0)
         plt.axhline(0, ls="--", c="k", lw=1)
         plt.ylabel("Trend error vs Simulated [Sv/century]")
-        plt.title(f"{model_label} — {var}")
+        plt.title(f"{model_label} - {var}")
         plt.tight_layout(); plt.savefig(out_path, dpi=150); plt.close()
     else:
         plt.figure(figsize=(7,6))
         plt.boxplot([e_sst, e_nn], labels=["SST−Sim", "NN−Sim"], showmeans=True)
         plt.axhline(0, ls="--", c="k", lw=1)
         plt.ylabel("Trend error vs Simulated [Sv/century]")
-        plt.title(f"{model_label} — {var} (boxplot fallback)")
+        plt.title(f"{model_label} - {var} (boxplot fallback)")
         plt.tight_layout(); plt.savefig(out_path, dpi=150); plt.close()
 
 # ---------------- model builders & inference ----------------
@@ -444,12 +444,12 @@ def save_members_combined_plots_from_arrays(
 ):
     """
     Saves one combined figure per member that overlays:
-      • Truth (black), per-var μ with ±2σ bands, and optional SST→AMOC reconstruction.
+      - Truth (black), per-var μ with ±2σ bands, and optional SST→AMOC reconstruction.
     Assumes all series are concatenated member-after-member in the same order.
 
     Requirements:
-      • For each var in x_vars, mu_by_var[var], sig_by_var[var] have same length as tgt_ref.
-      • member_ids gives the member label per time sample (same length).
+      - For each var in x_vars, mu_by_var[var], sig_by_var[var] have same length as tgt_ref.
+      - member_ids gives the member label per time sample (same length).
     """
     out_dir = Path(out_root) / model_label / "members_combined"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -516,7 +516,7 @@ def save_members_combined_plots_from_arrays(
                 bbox=dict(facecolor="white", alpha=0.75, edgecolor="none"),
             )
 
-        ax.set_title(f"{model_label} — member {m}", fontsize=12)
+        ax.set_title(f"{model_label} - member {m}", fontsize=12)
         ax.set_xlabel("Year"); ax.set_ylabel("Sv")
         ax.grid(True, alpha=0.25)
         handles, labels = ax.get_legend_handles_labels()
@@ -704,7 +704,7 @@ def evaluate_cmip5_test_across_folds(
             # metrics
             r2, corr = compute_metrics(mu_mean, tgt_ref)
             std_pred = float(np.std(mu_mean)); std_true = float(np.std(tgt_ref))
-            print(f"[CMIP5 TEST] {test_model} — {var}: R²={r2:.4f}, corr={corr:.4f}")
+            print(f"[CMIP5 TEST] {test_model} - {var}: R²={r2:.4f}, corr={corr:.4f}")
 
             if aw is not None:
                 aw.add_model_metrics(model=model_label, var=var,
@@ -737,7 +737,7 @@ def evaluate_cmip5_test_across_folds(
                     years_pred=years_pred_full, mu_pred=mu_mean,
                     years_recon=recon_years, recon_vals=recon_vals,
                     out_path=out_dir / f"scatter_recon_vs_pred_{model_label}_{var}.png",
-                    title=f"{model_label} — {var}"
+                    title=f"{model_label} - {var}"
                 )
 
             # full-period trends (combined across folds via μ_mean) on overlap with truth & recon
@@ -847,7 +847,7 @@ def evaluate_cmip5_test_across_folds(
                         years_pred=yc, mu_pred=muc,
                         years_recon=yc, recon_vals=rc,
                         out_path=out_all / f"scatter_recon_vs_pred_ALLVARS_{model_label}.png",
-                        title=f"{model_label} — ALL variables"
+                        title=f"{model_label} - ALL variables"
                     )
                     # Combined trend on ALL-VARS
                     t_pred = linear_trend_all_period(yc, muc)

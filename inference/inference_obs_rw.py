@@ -533,7 +533,7 @@ def get_bnn_predictions(dataset, weight_pattern, in_ch, out_dim,
                 mus.append(mu_np); sigs.append(sig_np)
         all_mus.append(np.concatenate(mus, axis=0))
         all_sigs.append(np.concatenate(sigs, axis=0))
-        print(f" • {os.path.basename(ck)} → {all_mus[-1].shape[0]} samples")
+        print(f" - {os.path.basename(ck)} → {all_mus[-1].shape[0]} samples")
 
     all_mus  = np.stack(all_mus, axis=0)     # (folds, N)
     all_sigs = np.stack(all_sigs, axis=0)    # (folds, N)
@@ -561,7 +561,7 @@ def run_all_methods_and_report(series_name, y, sigma_t, t_idx, factor, years_str
         two_sigma = slope_two_sigma_from_info(key, info)
         slope_c, lo_c, hi_c, two_sigma_c = scale_vals(slope, lo, hi, two_sigma, factor=factor)
 
-        print(f"  • {pretty[key]:20s}: {slope_c:+.3f} ± {two_sigma_c:.3f} Sv/century   "
+        print(f"  - {pretty[key]:20s}: {slope_c:+.3f} ± {two_sigma_c:.3f} Sv/century   "
               f"| 95% CI [{lo_c:+.3f}, {hi_c:+.3f}]")
 
         rows_accum.append({
@@ -751,7 +751,7 @@ if __name__ == "__main__":
 
     BASE_T0, BASE_T1 = "1900-01-01", "1940-12-31"
 
-    # Trend helpers (unchanged)
+    # Trend helpers
     def slope_line_for(method_key, y, s, t, hint_block_len=None, hac_L_floor=0):
         slope, intercept, *_ = compute_trend_ci(
             y, s, t, method=method_key,
@@ -784,7 +784,7 @@ if __name__ == "__main__":
         gridspec_kw={"height_ratios": [3, 4], "hspace": 0.06}
     )
 
-    # ---------- Load/prepare CMIP6 MMM (same as before) ----------
+    # ---------- Load/prepare CMIP6 MMM ----------
     csv_path = Path(f"{_DATA_ROOT}/ECCO_data/forced_amoc_26N_noLPF/MULTIMODEL_AMOC26N_forced_mean_1850_2030.csv")
     df = pd.read_csv(csv_path)
     time_col = next((c for c in df.columns if c.lower() in ("time","date","datetime")), None)
@@ -912,7 +912,7 @@ if __name__ == "__main__":
     ax_bot.plot(times_ssh[m_bot], recon_ssh[m_bot], lw=2.2, color=RECON_BLUE,
                 zorder=3, label="Reconstruction (BNN μ, SSH+Ekman)")
 
-    # RAPID array with Ekman (LPF~24) and fixed offset as before
+    # RAPID array with Ekman (LPF~24) and a fixed offset
     try:
         ds_moc = xr.open_dataset('moc_vertical.nc')
         rapid = ds_moc['stream_function_mar'].resample(time='1M').mean()
@@ -923,7 +923,7 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"[WARN] RAPID overlay skipped (bottom): {e}")
 
-    # ECCO (optional, unchanged)
+    # ECCO (optional)
     try:
         ds_ecco = xr.open_dataset(f"{_DATA_ROOT_DAT1}/ECCO_data/amoc_residual_26N5_Sv_monthly.nc")
         ecco = ds_ecco["amoc_residual"][24:].copy()
@@ -942,7 +942,7 @@ if __name__ == "__main__":
     nature_axes(ax_bot)
     ax_bot.legend(loc="upper left", ncol=2)
 
-    # ---- Save AMOC time series (unchanged) ----
+    # ---- Save AMOC time series ----
     def _to_dt64ns(t):
         return pd.to_datetime(np.asarray(t)).astype("datetime64[ns]")
     time_sst = _to_dt64ns(times_sst)
@@ -1448,7 +1448,7 @@ if __name__ == "__main__":
                 lw=2.9, color=OKABE_ITO["orange"], zorder=3,
                 label="DL SSH trend")
 
-        # CMIP6 aerosol forcing lines — all dash-dot style
+        # CMIP6 aerosol forcing lines - all dash-dot style
         if np.any(m_high_1c):
             ax.plot(t_high_1c[m_high_1c], y_high_anom_1c[m_high_1c], lw=2.2, ls="-.",
                     color=COLOR_HIGH_1c)
@@ -1471,7 +1471,7 @@ if __name__ == "__main__":
         leg_left = ax.legend(handles_auto, labels_auto, frameon=False, ncol=1,
                              loc="upper left", handlelength=2.0)
         ax.add_artist(leg_left)
-        # Right legend: clean table — header then indented high/mid/low
+        # Right legend: clean table - header then indented high/mid/low
         cmip6_high = Line2D([], [], color=COLOR_HIGH_1c, ls="-.", lw=2.2)
         cmip6_mid  = Line2D([], [], color=COLOR_MID_1c,  ls="-.", lw=2.2)
         cmip6_low  = Line2D([], [], color=COLOR_LOW_1c,  ls="-.", lw=2.2)
@@ -1565,7 +1565,7 @@ if __name__ == "__main__":
         except Exception as e:
             print(f"[WARN] RAPID trend overlay skipped (extra_fig2): {e}")
 
-        # CMIP6 mean (LPF10, anomalies 1900–1930) — solid grey line
+        # CMIP6 mean (LPF10, anomalies 1900–1930) - solid grey line
         if np.any(m_cmip6_fig2):
             ax.plot(cmip6_t_fig2[m_cmip6_fig2], cmip6_anom_fig2[m_cmip6_fig2],
                     lw=2.2, color=COLOR_CMIP6, label="CMIP6", zorder=2)
@@ -1996,7 +1996,7 @@ if __name__ == "__main__":
         for sp in ("top", "right"): ax1.spines[sp].set_visible(False)
         ax1.legend(frameon=False, loc="upper left", ncol=2, fontsize=12)
         ax1.grid(True, which="major", alpha=0.12, linewidth=0.6)
-        ax1.set_title("SSH + SST vs RAPID — WITHOUT Ekman (LPF24)", fontsize=14, fontweight="bold")
+        ax1.set_title("SSH + SST vs RAPID - WITHOUT Ekman (LPF24)", fontsize=14, fontweight="bold")
         
         fig1.tight_layout()
         out_no_ek = os.path.join(OUT_DIR, "fig_ssh_vs_rapid_NO_ekman.png")
@@ -2036,7 +2036,7 @@ if __name__ == "__main__":
         for sp in ("top", "right"): ax2.spines[sp].set_visible(False)
         ax2.legend(frameon=False, loc="upper left", ncol=2, fontsize=12)
         ax2.grid(True, which="major", alpha=0.12, linewidth=0.6)
-        ax2.set_title("SSH + SST vs RAPID — WITH Ekman (LPF24)", fontsize=14, fontweight="bold")
+        ax2.set_title("SSH + SST vs RAPID - WITH Ekman (LPF24)", fontsize=14, fontweight="bold")
         
         fig2.tight_layout()
         out_with_ek = os.path.join(OUT_DIR, "fig_ssh_vs_rapid_WITH_ekman.png")
@@ -2353,7 +2353,7 @@ if __name__ == "__main__":
     #  SAME MULTI-SST CHECK BUT WITH DETRENDED MODEL WEIGHTS
     # ================================================================
     print("\n" + "="*70)
-    print("  AMOC ANOMALIES FROM MULTIPLE SST (LPF10) — DETRENDED MODEL")
+    print("  AMOC ANOMALIES FROM MULTIPLE SST (LPF10) - DETRENDED MODEL")
     print("="*70 + "\n")
 
     sst_weights_pattern_detrended = os.path.join(
@@ -2362,7 +2362,7 @@ if __name__ == "__main__":
     )
 
     try:
-        print(f"[INFO] Processing with {lpf_choice} (10-year low-pass) — DETRENDED weights...")
+        print(f"[INFO] Processing with {lpf_choice} (10-year low-pass) - DETRENDED weights...")
         print(f"[INFO] Anomaly reference period: {ANOM_REF_START} to {ANOM_REF_END}")
 
         multi_sst_results_detrended = {}
@@ -2440,7 +2440,7 @@ if __name__ == "__main__":
             for sp in ("top", "right"):
                 ax.spines[sp].set_visible(False)
             ax.legend(frameon=False, loc="upper left", ncol=2, fontsize=11)
-            ax.set_title("AMOC from SST (LPF10) — DL model trained on DETRENDED data", fontsize=12, fontweight="bold")
+            ax.set_title("AMOC from SST (LPF10) - DL model trained on DETRENDED data", fontsize=12, fontweight="bold")
 
             fig.tight_layout()
             out_multi_det = os.path.join(OUT_DIR, "amoc_multi_sst_anomaly_lpf10_detrended.png")

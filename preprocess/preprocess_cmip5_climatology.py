@@ -2,11 +2,11 @@
 # -*- coding: utf-8 -*-
 #
 #  Pre-process CMIP5 data:
-#     • regrid + Atlantic mask (optional coastal trimming helper kept)
-#     • low-pass filters
-#     • Ekman (mass) transport  +  y_no_ekman
-#     • basin-mean-removed zos / pbo / tos
-#     • statistics for piControl
+#     - regrid + Atlantic mask (optional coastal trimming helper kept)
+#     - low-pass filters
+#     - Ekman (mass) transport  +  y_no_ekman
+#     - basin-mean-removed zos / pbo / tos
+#     - statistics for piControl
 #
 #  Andrei Medvedev · CMIP5 rewrite (Oct 2025)
 # ----------------------------------------------------------------------

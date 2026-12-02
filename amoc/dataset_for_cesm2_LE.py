@@ -75,7 +75,7 @@ class PreprocessedCMIP6Dataset_LE(Dataset):
         # ----------------------------------------------------------------
         self.samples = []
         for model in models:
-            path = os.path.join(zarr_dir, f"output_{model}.zarr")  # Fixed filename
+            path = os.path.join(zarr_dir, f"output_{model}.zarr")
             try:
                 root = zarr.open_group(path, mode="r")
                 #print(f"\n=== Model: {model} ===")
@@ -174,7 +174,7 @@ class PreprocessedCMIP6Dataset_LE(Dataset):
         member = sample["member"]
         time_idx = sample["time_idx"]
 
-        store_path = os.path.join(self.zarr_dir, f"output_{model}.zarr")  # Fixed filename
+        store_path = os.path.join(self.zarr_dir, f"output_{model}.zarr")
 
         # ------------- X -------------------------------------------------
         x_data_list = []

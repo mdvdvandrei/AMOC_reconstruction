@@ -114,7 +114,7 @@ def get_bnn_predictions(dataset, weight_pattern, in_ch, out_dim,
                 mus.append(mu_np); sigs.append(sig_np)
         all_mus.append(np.concatenate(mus, axis=0))
         all_sigs.append(np.concatenate(sigs, axis=0))
-        print(f" • {os.path.basename(ck)} → {all_mus[-1].shape[0]} samples")
+        print(f" - {os.path.basename(ck)} → {all_mus[-1].shape[0]} samples")
 
     all_mus  = np.stack(all_mus, axis=0)     # (folds, N)
     all_sigs = np.stack(all_sigs, axis=0)    # (folds, N)
@@ -323,7 +323,7 @@ def main():
         print(f"    [WARN] ECCO not available: {e}")
     
     # =======================================================================
-    #  6. R² (NN SSH vs RAPID) and TRENDS — trimmed for LPF edge effects
+    #  6. R² (NN SSH vs RAPID) and TRENDS - trimmed for LPF edge effects
     #  All series use LPF24 (cutoff=1/24, order=5, fs=1, pad=48). We trim
     #  LPF_TRIM_MONTHS at each end of the overlap to avoid filter edge effects.
     # =======================================================================
@@ -358,8 +358,8 @@ def main():
         r_with = np.corrcoef(ssh_with_ek_common[valid], rapid_with_ek_common[valid])[0, 1]
         r2_no = r_no ** 2
         r2_with = r_with ** 2
-        print(f"    NN(SSH) vs RAPID — WITHOUT winds (LPF24):  R² = {r2_no:.4f}  (r = {r_no:.4f})  n = {valid.sum()}")
-        print(f"    NN(SSH) vs RAPID — WITH winds (LPF24):    R² = {r2_with:.4f}  (r = {r_with:.4f})  n = {valid.sum()}")
+        print(f"    NN(SSH) vs RAPID - WITHOUT winds (LPF24):  R² = {r2_no:.4f}  (r = {r_no:.4f})  n = {valid.sum()}")
+        print(f"    NN(SSH) vs RAPID - WITH winds (LPF24):    R² = {r2_with:.4f}  (r = {r_with:.4f})  n = {valid.sum()}")
         # Trends and R² both use TRIMMED overlap (2 years off each end)
         t_full = t_common
         ssh_no_full = ssh_no_ek_common[valid]
@@ -481,7 +481,7 @@ def main():
         rapid_wo_ek_plot = (rapid_wo_ek_lp + rapid_wo_ek_offset)[m_rapid_trim]
         times_plot_common = rapid_times[m_rapid_trim]
         fig_comp, (ax_with, ax_no) = plt.subplots(1, 2, figsize=(12, 4.6), dpi=300, sharey=True)
-        # Left: SSH+Ekman vs RAPID (with Ekman) — same time axis
+        # Left: SSH+Ekman vs RAPID (with Ekman) - same time axis
         ax_with.plot(times_plot_common, ssh_with_ek_plot, lw=1.6, color=COLORS["ssh"], label="DL SSH + Ekman")
         ax_with.plot(times_plot_common, rapid_with_plot, lw=1.6, color=COLORS["rapid"], label="RAPID")
         ax_with.set_xlim(trimmed_start, trimmed_end)
@@ -495,7 +495,7 @@ def main():
         ax_with.tick_params(axis="both", labelsize=12)
         for sp in ax_with.spines.values():
             sp.set_linewidth(0.8); sp.set_color("#333333")
-        # Right: SSH (no Ekman) vs RAPID (no Ekman) — same time axis
+        # Right: SSH (no Ekman) vs RAPID (no Ekman) - same time axis
         ax_no.plot(times_plot_common, ssh_no_ek_plot, lw=1.6, color=COLORS["ssh"], label="DL SSH (no Ekman)")
         ax_no.plot(times_plot_common, rapid_wo_ek_plot, lw=1.6, color=COLORS["rapid"], label="RAPID (no Ekman)")
         ax_no.set_xlim(trimmed_start, trimmed_end)

@@ -21,7 +21,7 @@ class PreprocessedCMIP6Dataset(Dataset):
         x_vars,
         scenarios,
         *,
-        target_group="y",          # NEW  ←  "y" | "y_no_ekman" | "ekman"
+        target_group="y",          # "y" | "y_no_ekman" | "ekman"
         output_type="max",
         selected_lats=None,
         transform=None,
@@ -99,10 +99,6 @@ class PreprocessedCMIP6Dataset(Dataset):
                 for t in range(self.num_skip, T, self.stride):
                     self.samples.append({"model": model, "scenario": scn, "time_idx": t})
 
-    # --------------------------------------------------------------------
-    #  EVERYTHING BELOW IS YOUR ORIGINAL CODE,
-    #  with ONLY **2** identifiers switched to self.target_group.
-    # --------------------------------------------------------------------
     def __len__(self):
         return len(self.samples)
 
@@ -158,7 +154,7 @@ class PreprocessedCMIP6Dataset(Dataset):
         x_data_concat = np.stack(x_data_list, axis=0)
 
         # ------------- Y-like target  -----------------------------------
-        y_arr_path = os.path.join(           # ← CHANGED: group name
+        y_arr_path = os.path.join(           # target group
             store_path, scenario, self.target_group, self.lpf
         )
         y_arr  = zarr.open_array(y_arr_path, mode="r")
@@ -166,7 +162,7 @@ class PreprocessedCMIP6Dataset(Dataset):
 
         if (
             model in self.norm_stats
-            and self.lpf in self.norm_stats[model][self.target_group]   # ← CHANGED
+            and self.lpf in self.norm_stats[model][self.target_group]
         ):
             norm_mean, norm_std = self.norm_stats[model][self.target_group][self.lpf]
             max_idx = np.argmax(y_data, axis=0)
@@ -179,7 +175,7 @@ class PreprocessedCMIP6Dataset(Dataset):
             #y_data = (y_data) #- norm_mean[0, 23]) / 1161159294
             #print(self.target_group, "std:", norm_std[np.argmax(norm_mean[:, 23]), 23] / 1161159294)
 
-        # optional latitude selection (unchanged) ------------------------
+        # optional latitude selection -----------------------------------
         if self.selected_lats is not None:
             lat_arr  = np.arange(-30, 70 + 2.5, 2.5)
             profiles, idx_list = [], []
@@ -213,11 +209,11 @@ from torch.utils.data import Dataset
 
 class PreprocessedCMIP6DatasetInMem(Dataset):
     """
-    • Loads every usable snapshot into RAM in parallel (thread pool).
-    • Keeps **identical output** to the original dataset:  
-        X  → (C, H, W)  torch.float32  
-        y  → (n_lat,)   or (1,) if single-latitude & output_type='max'
-    • All heavy work lives in `_process_model`, mirroring your example.
+    In-memory version of the CMIP6 dataset. All usable snapshots are loaded
+    into RAM in parallel (thread pool). Returns
+        X: (C, H, W) torch.float32
+        y: (n_lat,), or (1,) for a single latitude with output_type='max'
+    The loading work is done in `_process_model`.
     """
 
     # ------------------------------------------------------------------ #
@@ -247,7 +243,7 @@ class PreprocessedCMIP6DatasetInMem(Dataset):
         self.num_skip, self.stride = num_skip, stride
         self.target_group, self.transform = target_group, transform
 
-        # ---- π-Control statistics (unchanged logic) ------------------- #
+        # ---- piControl statistics ------------------------------------- #
         self.global_norm_stats = {"x": {}, "y": {}, "y_no_ekman": {}, "ekman": {}}
         self.norm_stats = {m: {"x": {}, "y": {}, "y_no_ekman": {}, "ekman": {}}
                            for m in models}
@@ -591,9 +587,9 @@ class PreprocessedCMIP6SeqDataset(Dataset):
         x_vars: list[str],
         scenarios: list[str],
         *,
-        seq_len: int = 12,          # ←  how many steps the LSTM sees
-        stride: int | None = None,  # ←  spacing between *targets* (defaults to seq_len//2)
-        num_skip: int = 12,         # ←  spin-up months to ignore at start of run
+        seq_len: int = 12,          # how many steps the LSTM sees
+        stride: int | None = None,  # spacing between targets (defaults to seq_len//2)
+        num_skip: int = 12,         # spin-up months to ignore at start of run
         target_group: str = "y",    # "y" | "y_no_ekman" | "ekman"
         output_type: str = "max",
         selected_lats: list[float] | None = None,
@@ -614,7 +610,7 @@ class PreprocessedCMIP6SeqDataset(Dataset):
         self.lpf, self.local = lpf, local
 
         # ----------------------------------------------------------------
-        #  normalisation statistics  (unchanged – just folded into a fn)
+        #  normalisation statistics
         # ----------------------------------------------------------------
         self.global_norm_stats = {"x": {}, "y": {}, "y_no_ekman": {}, "ekman": {}}
         self.norm_stats        = {
@@ -693,7 +689,7 @@ class PreprocessedCMIP6SeqDataset(Dataset):
         return len(self.samples)
 
     # --------------------------------------------------------------------
-    #  PyTorch-style accessor with ORIGINAL normalisation rules
+    #  PyTorch-style accessor
     # --------------------------------------------------------------------
     def __getitem__(self, idx):
         sample    = self.samples[idx]
@@ -714,12 +710,12 @@ class PreprocessedCMIP6SeqDataset(Dataset):
                                                       "x", key), mode="r")
                 x_data  = np.asarray(x_arr[t]).astype(np.float32)
 
-                # *** ORIGINAL per-model mean subtraction (no /std) *******
+                # per-model mean subtraction (no division by std)
                 if model in self.norm_stats and key in self.norm_stats[model]["x"]:
                     mu, _ = self.norm_stats[model]["x"][f"{var}_raw"]
                     x_data = (x_data - mu)
 
-                # same MRI bad-point fix as before
+                # MRI bad-point fix
                 #if model == "MRI-ESM2-0":
                 #    x_data[50, 94] = 0
 
@@ -736,21 +732,21 @@ class PreprocessedCMIP6SeqDataset(Dataset):
         )
         y_data = np.asarray(y_arr[end_idx - 1]).astype(np.float32)
 
-        # *** ORIGINAL custom scaling for target **************************
+        # target scaling (see TARGET_SCALE_SV in inference/inference_obs_rw.py)
         if (
             model in self.norm_stats
             and self.lpf in self.norm_stats[model][self.target_group]
         ):
             norm_mean, norm_std = self.norm_stats[model][self.target_group][self.lpf]
 
-            # original behaviour: pick the (depth-max, lat=23) cell of mean
+            # pick the (depth-max, lat=23) cell of the mean
             ref_val = norm_mean[np.argmax(norm_mean[:, 23]), 23]
             y_data  = (y_data - ref_val) / 1161159294
 
             # -- If you later want the simple mean-std scheme, just swap: --
             # y_data = (y_data - norm_mean) / (norm_std + 1e-8)
 
-        # latitude slice (unchanged)
+        # latitude slice
         if self.selected_lats is not None:
             lat_arr  = np.arange(-30, 70 + 2.5, 2.5)
             profiles = []
@@ -795,15 +791,15 @@ from torch.utils.data import Dataset
 
 class PreprocessedCMIP6SeqDatasetInMem_past_future(Dataset):
     """
-    Sequence dataset that keeps **symmetric** windows fully in memory.
+    Sequence dataset that keeps symmetric windows fully in memory.
 
-    The input window now contains `(seq_len // 2 - 1)` frames *before* the target
-    time step **and** the same number of frames *after* it, together with the
-    target frame itself in the centre.  This allows the model to see equal
-    context from the past and the future.  All preprocessing / normalisation of
-    the individual samples stays exactly the same as before.
+    The input window contains `(seq_len // 2 - 1)` frames before the target
+    time step, the same number of frames after it, and the target frame in
+    the centre, so the model sees equal context from the past and the future.
+    Preprocessing and normalisation of individual samples are the same as in
+    the non-sequence datasets.
 
-    X window  : `(seq_len, C, H, W)` — temporal dimension is the **first**.
+    X window  : `(seq_len, C, H, W)` - temporal dimension is the **first**.
     y scalar  : `(1,)`  (if `output_type='max'` and only one latitude)
     """
 
@@ -898,7 +894,7 @@ class PreprocessedCMIP6SeqDatasetInMem_past_future(Dataset):
             if self.target_group in self.norm_stats[model]:
                 mu = self.norm_stats[model][self.target_group]
                 ref = mu[np.argmax(mu[:, 23]), 23]
-                y_all = (y_all - ref) / 1161159294  # normalisation identical to the old version
+                y_all = (y_all - ref) / 1161159294  # same target scaling as above
             y_all = np.nan_to_num(y_all)
 
             if self.selected_lats is not None:
