@@ -957,14 +957,14 @@ if __name__ == "__main__":
             amoc_from_sst_sigma_total=("time", np.asarray(tot_sst, dtype=np.float32)),
         ),
         coords=dict(time=time_sst),
-        attrs=dict(title="AMOC based on SST (BNN μ) with uncertainties",
-                Conventions="CF-1.10"),
+        attrs=dict(title="AMOC at 26.5N reconstructed from HadISST SST with the DL model, with uncertainties",
+                Conventions="CF-1.10", low_pass_filter="10-year"),
     )
     ds_sst["time"].attrs.update(standard_name="time", long_name="Time", axis="T")
-    ds_sst["amoc_from_sst_mu"].attrs.update(units="Sv", long_name="AMOC from SST, model mean (μ)")
-    ds_sst["amoc_from_sst_sigma_aleatoric"].attrs.update(units="Sv", long_name="Aleatoric σ (SST)")
-    ds_sst["amoc_from_sst_sigma_epistemic"].attrs.update(units="Sv", long_name="Epistemic σ (SST)")
-    ds_sst["amoc_from_sst_sigma_total"].attrs.update(units="Sv", long_name="Total σ (SST)")
+    ds_sst["amoc_from_sst_mu"].attrs.update(units="Sv", long_name="AMOC anomaly from SST, mean prediction")
+    ds_sst["amoc_from_sst_sigma_aleatoric"].attrs.update(units="Sv", long_name="Aleatoric standard deviation (SST)")
+    ds_sst["amoc_from_sst_sigma_epistemic"].attrs.update(units="Sv", long_name="Epistemic standard deviation, spread across fold models (SST)")
+    ds_sst["amoc_from_sst_sigma_total"].attrs.update(units="Sv", long_name="Total standard deviation, aleatoric and epistemic in quadrature (SST)")
     sst_nc = os.path.join(OUT_DIR, "amoc_from_sst.nc"); ds_sst.to_netcdf(sst_nc); print(f"[NC] Saved {sst_nc}")
 
     ds_ssh = xr.Dataset(
@@ -977,11 +977,17 @@ if __name__ == "__main__":
             amoc_from_ssh_sigma_total=("time", np.asarray(tot_ssh, dtype=np.float32)),
         ),
         coords=dict(time=time_ssh),
-        attrs=dict(title="AMOC based on SSH (BNN μ) + Ekman (low-pass) with uncertainties",
-                Conventions="CF-1.10",
-                notes="amoc_from_ssh_mu = μ_ssh + Ekman - mean(Ekman)"),
+        attrs=dict(title="AMOC at 26.5N reconstructed from DUACS SSH with the DL model, with uncertainties",
+                Conventions="CF-1.10", low_pass_filter="2-year",
+                notes="amoc_from_ssh_mu = amoc_from_ssh_mu_no_ekman + ekman_added - mean(ekman_added)"),
     )
     ds_ssh["time"].attrs.update(standard_name="time", long_name="Time", axis="T")
+    ds_ssh["amoc_from_ssh_mu"].attrs.update(units="Sv", long_name="AMOC anomaly from SSH including the Ekman transport anomaly, mean prediction")
+    ds_ssh["amoc_from_ssh_mu_no_ekman"].attrs.update(units="Sv", long_name="AMOC anomaly from SSH, non-Ekman component, mean prediction")
+    ds_ssh["ekman_added"].attrs.update(units="Sv", long_name="Ekman transport at 26.5N from reanalysis wind stress")
+    ds_ssh["amoc_from_ssh_sigma_aleatoric"].attrs.update(units="Sv", long_name="Aleatoric standard deviation (SSH)")
+    ds_ssh["amoc_from_ssh_sigma_epistemic"].attrs.update(units="Sv", long_name="Epistemic standard deviation, spread across fold models (SSH)")
+    ds_ssh["amoc_from_ssh_sigma_total"].attrs.update(units="Sv", long_name="Total standard deviation, aleatoric and epistemic in quadrature (SSH)")
     ssh_nc = os.path.join(OUT_DIR, "amoc_from_ssh.nc"); ds_ssh.to_netcdf(ssh_nc); print(f"[NC] Saved {ssh_nc}")
 
     # ---- Final figure save ----
